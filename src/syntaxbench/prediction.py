@@ -31,9 +31,9 @@ class Predictor:
             return []
         if callable(getattr(self.model, "predict_proba", None)):
             probs = np.asarray(self.model.predict_proba(batch), dtype=float)
-            if (probs.shape != (len(batch), 2) or not np.isfinite(probs).all()
-                    or np.any(probs < 0) or np.any(probs > 1)
-                    or not np.allclose(probs.sum(axis=1), 1.0, rtol=0, atol=1e-6)):
+            if (probs.shape != (len(batch), 2) or not np.isfinite(probs).all() or
+                    np.any(probs < 0) or np.any(probs > 1) or
+                    not np.allclose(probs.sum(axis=1), 1.0, rtol=0, atol=1e-6)):
                 raise ValueError("Expected finite normalized probabilities [singular, plural].")
             labels = probs.argmax(axis=1)
             return [Prediction(self.model_id, int(label), float(row[label]), "uncalibrated_probability")

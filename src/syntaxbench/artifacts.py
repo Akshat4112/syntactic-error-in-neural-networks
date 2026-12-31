@@ -62,11 +62,11 @@ def validate_manifest(root, kind, filenames):
         raise FileNotFoundError("Missing artifact manifest; retrain or export a new bundle.")
     manifest = json.loads(path.read_text(encoding="utf-8"))
     labels = manifest.get("labels")
-    if (type(manifest.get("schema_version")) is not int or manifest["schema_version"] != 1
-            or manifest.get("kind") != kind):
+    if (type(manifest.get("schema_version")) is not int or manifest["schema_version"] != 1 or
+            manifest.get("kind") != kind):
         raise ValueError("Unsupported manifest schema or model kind.")
-    if (labels != LABELS or not isinstance(labels, dict)
-            or any(type(v) is not int for v in labels.values())):
+    if (labels != LABELS or not isinstance(labels, dict) or
+            any(type(v) is not int for v in labels.values())):
         raise ValueError("Artifact label mapping mismatch.")
     if not isinstance(manifest.get("config"), dict) or not isinstance(manifest.get("preprocessing"), dict):
         raise ValueError("Missing artifact configuration or preprocessing.")
@@ -118,8 +118,8 @@ def load_classifier_bundle(root, kind):
     manifest = validate_manifest(root, kind, ("model.json",))
     model = classifier.load(Path(root) / "model.json")
     config, preprocessing = _classifier_metadata(model, kind)
-    if (manifest["preprocessing"] != preprocessing
-            or {k: v for k, v in manifest["config"].items() if k != "training"} != config
-            or not isinstance(manifest["config"].get("training"), dict)):
+    if (manifest["preprocessing"] != preprocessing or
+            {k: v for k, v in manifest["config"].items() if k != "training"} != config or
+            not isinstance(manifest["config"].get("training"), dict)):
         raise ValueError("Artifact model configuration mismatch.")
     return model

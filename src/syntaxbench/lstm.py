@@ -43,15 +43,16 @@ def load_lstm_classifier(model_dir):
         raise ValueError("LSTM must have a fixed positive input length and two output labels.")
     config = manifest["config"]
     vocabulary = tokenizer.word_index
-    if (not vocabulary or set(vocabulary.values()) != set(range(1, len(vocabulary) + 1)) or
-            tokenizer.oov_token != "<OOV>" or vocabulary.get("<OOV>") != 1 or
-            not model.layers[0].mask_zero or
-            model.layers[0].input_dim != len(vocabulary) + 1 or
-            config.get("max_length") != max_len or
-            config.get("vocab_size") != len(vocabulary) + 1 or
-            config.get("embedding_dim") != model.layers[0].output_dim or
-            config.get("parameter_count") != model.count_params() or
-            manifest["preprocessing"] != LSTM_PREPROCESSING):
+    embedding = model.layers[0]
+    if any((not vocabulary, set(vocabulary.values()) != set(range(1, len(vocabulary) + 1)),
+            tokenizer.oov_token != "<OOV>", vocabulary.get("<OOV>") != 1,
+            not getattr(embedding, "mask_zero", False),
+            getattr(embedding, "input_dim", None) != len(vocabulary) + 1,
+            config.get("max_length") != max_len,
+            config.get("vocab_size") != len(vocabulary) + 1,
+            config.get("embedding_dim") != getattr(embedding, "output_dim", None),
+            config.get("parameter_count") != model.count_params(),
+            manifest["preprocessing"] != LSTM_PREPROCESSING)):
         raise ValueError("LSTM tokenizer or model configuration mismatch.")
     return LSTMClassifier(model, tokenizer, max_len)
 

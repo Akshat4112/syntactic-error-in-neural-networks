@@ -63,6 +63,14 @@ def main(argv=None, project_root=None):
     demo.add_argument("--checkpoint", action="append", nargs=3, metavar=("KIND", "MANIFEST_SHA256", "DIRECTORY"), default=[])
     demo.add_argument("--allow-local-fixture-checkpoints", action="store_true")
 
+    suite = subparsers.add_parser("fixture-suite", help="Run the full original fictional reproducibility exercise")
+    suite.add_argument("--output", type=Path, required=True)
+    suite.add_argument("--recurrent", action="store_true", help="Include a two-epoch CPU RNN instead of one-fit logistic")
+
+    ready = subparsers.add_parser("release-readiness", help="Verify fixture evidence and report unresolved release gates")
+    ready.add_argument("--suite", type=Path, required=True)
+    ready.add_argument("--require-ready", action="store_true", help="Exit nonzero when release gates remain")
+
     evl = subparsers.add_parser("evaluate", help="Legacy human-study evaluator (blocked pending authorization)")
     evl.add_argument("--model", choices=["lstm", "rnn", "bert"], required=True, help="Model to evaluate")
 
@@ -167,6 +175,24 @@ def main(argv=None, project_root=None):
         except ImportError:
             parser.error("Install the isolated demo dependencies in a dedicated environment (.[demo]).")
         except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+
+    elif args.command == "fixture-suite":
+        from .fixture_suite import run_fixture_suite
+        try:
+            print(run_fixture_suite(args.output, recurrent=args.recurrent))
+        except (OSError, ValueError, ImportError) as exc:
+            parser.error(str(exc))
+
+    elif args.command == "release-readiness":
+        import json
+        from .fixture_suite import release_readiness
+        try:
+            readiness = release_readiness(args.suite)
+            print(json.dumps(readiness, indent=2, sort_keys=True))
+            if args.require_ready and not readiness["ready_for_release"]:
+                raise SystemExit(2)
+        except (OSError, ValueError, ImportError) as exc:
             parser.error(str(exc))
 
     elif args.command == "evaluate":

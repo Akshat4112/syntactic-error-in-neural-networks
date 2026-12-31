@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "Cite the software repository provisionally; contributor and licensing metadata require owner review. Cite original research separately."
+title: "Syntactic Agreement in Neural Networks"
+type: software
+authors:
+  - name: "Syntactic Agreement in Neural Networks project"
+version: 0.1.0.dev0
+repository-code: "https://github.com/Akshat4112/syntactic-error-in-neural-networks"
+abstract: "Research engineering framework for controlled subject-verb number agreement experiments. Current runnable examples are fictional fixtures, not verified official benchmark results."
+keywords:
+  - subject-verb agreement
+  - computational linguistics
+  - neural networks
+  - reproducibility

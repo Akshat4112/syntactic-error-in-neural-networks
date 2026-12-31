@@ -1,134 +1,114 @@
 # Syntactic Agreement in Neural Networks
 
-Can neural networks learn grammar? This project investigates whether LSTM and BERT models can learn **subject-verb number agreement** — predicting whether a verb should be singular or plural based on its preceding context (the "preamble").
+**A controlled research framework for subject–verb number agreement.** Can a neural network predict the grammatical number of an upcoming verb when intervening nouns disagree with the subject?
 
-The task is based on [Linzen, Dupoux & Goldberg (2016)](https://aclanthology.org/Q16-1037/), "Assessing the ability of LSTMs to learn syntax-sensitive dependencies." Model predictions are compared against human behavioral data from psycholinguistic experiments (speeded reading, self-paced reading, and unspeeded judgment tasks).
+> **Research status:** experimental engineering infrastructure. No verified official multi-model benchmark results or original human behavioral results are available from the active pipeline. All runnable examples below use original, invented synthetic fixtures. Public release and checkpoint redistribution remain gated.
 
-## Results
+## Research question
 
-| Model | Validation Accuracy | Training Epochs |
-|-------|-------------------|-----------------|
-| LSTM  | ~93%              | 1               |
-| LSTM  | ~99%              | 20              |
-| BERT  | ~99%              | 10              |
+Consider “the key to the **cabinets** …”. The intervening plural noun is an agreement attractor; the grammatical target is singular (*is*, not *are*). The task predicts **singular (0)** or **plural (1)** from the preamble alone. We investigate model behavior as attractors, preamble length and annotated subject distance vary, then compare with controlled minimal pairs and, only once authorization is established, human behavioral patterns.
 
-## Repository Structure
+The workflow builds on [Linzen, Dupoux & Goldberg (2016)](https://aclanthology.org/Q16-1037/) and the [BLiMP benchmark](https://doi.org/10.1162/tacl_a_00321). The experiments measure a narrow agreement task, not broad syntactic competence.
 
+## What is implemented
+
+| Capability | Verified engineering scope |
+|---|---|
+| Baselines | Majority, independent POS nearest-noun protocol, logistic regression |
+| Recurrent models | RNN, GRU, BiLSTM checksummed JSON checkpoints; separately verified Keras LSTM |
+| Encoders | BERT, DistilBERT, RoBERTa trusted local/pinned checkpoint training and inference |
+| Evaluation | Unified accuracy/coverage, per-class confusion, macro F1, balanced accuracy, probability metrics, cohort receipts |
+| Interpretability | Model-aligned token occlusion, transformer gradient × input and controlled template perturbations |
+| Human-model protocol | Invented repeated-trial data, separate correctness and RT analysis; original study ingestion blocked |
+| Reproducibility | Immutable epoch receipts, validation-selected best checkpoint, fixture reports and executed notebook |
+| Local demo | Verified tiny logistic and optional CPU RNN, reference labels, model comparison and token sensitivity |
+
+```mermaid
+flowchart TD
+    A["Invented fixture or separately authorized data"] --> B["Train · validation · held-out test"]
+    B --> C["Fit tokenizer and model on training only"]
+    C --> D["Freeze selected checkpoint + manifest"]
+    D --> E["Canonical predictions and cohort metrics"]
+    E --> F["Verified aggregate receipts"]
+    D --> G["Local attribution and perturbations"]
+    F --> H["Figures · notebook · local dashboard"]
+    G --> H
+    H --> I["Release review: unresolved gates block publication"]
 ```
-code/
-  main.py              # CLI entry point (argparse)
-  dataset.py           # Data preprocessing (TSV → CSV)
-  train.py             # LSTM (Keras) and BERT (HuggingFace) training
-  evaluation.py        # Evaluation against human behavior data
-  transformer.py       # Standalone BERT inference script
 
-data/
-  rnn_agr_simple/      # Raw Linzen et al. dataset (~142K examples)
-  train_df.csv         # Preprocessed training data
-  test_df.csv          # Preprocessed test data
-  human_behavior_data/ # Human psycholinguistic experiment data
+## Quick start: reproduce the fictional pipeline
 
-tests/                 # pytest test suite (26 tests)
-figures/               # Training loss/accuracy plots
-references/            # Related literature
-```
+Use Python 3.10 or 3.11 on Linux. For CPU-only development, in a fresh environment:
 
-## Setup
-
-**Requirements:** Python 3.10–3.11 (CI uses 3.11).
-
-```bash
-git clone https://github.com/Akshat4112/Syntactic-Error-in-Neural-Networks.git
-cd Syntactic-Error-in-Neural-Networks
-python -m pip install '.[ml,dev]'
+```sh
+python3.11 -m venv .venv
+source .venv/bin/activate
+python -m pip install torch==2.3.1 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install '.[dev,ml,notebook]'
 python -m pip check
+syntaxbench --help
+syntaxbench fixture-suite --output runs/fictional-suite
+syntaxbench release-readiness --suite runs/fictional-suite
 ```
 
-See [dependency profiles and CPU installation](docs/dependencies.md) for core-only setup and the historical environment.
+The output path must be new. No external model weights, original datasets or participant records are required. The generated benchmark, human fixture, perturbation report, model checkpoint, six plots and dashboard are checksummed in `suite-receipt.json`. Open the locally generated `report/research-report.md` and `report/dashboard.html` inside the suite.
 
-## Usage
+For a tiny two-epoch CPU RNN comparison rather than the single-fit logistic exercise:
 
-All commands are run from the repository root via the CLI:
-
-```bash
-# Preprocess raw data into train/test CSVs
-python code/main.py preprocess
-
-# Train models
-python code/main.py train --model lstm --epochs 10
-# For an isolated synthetic fixture workspace only:
-syntaxbench --project-root /path/to/fixture train --model bert --source /path/to/trusted-local-checkpoint --epochs 10
-
-# Human behavioral evaluation remains blocked; run the fictional demo only:
-syntaxbench human-fixture --output runs/fictional-human-report
-# See docs/human-data-card.md; original data and publication rights remain unresolved.
+```sh
+syntaxbench fixture-suite --output runs/fictional-rnn --recurrent
 ```
 
-Run `python code/main.py --help` for full options.
+See the [reproducibility protocol](docs/reproducibility.md) and [clean executable notebook](notebooks/fixture-reproducibility.ipynb). Run the notebook validation with:
 
-See [dataset provenance and usage restrictions](docs/dataset-cards.md) before using or redistributing benchmark or human behavioral data.
-
-### Raw dataset integrity
-
-Install the core package with `python -m pip install .`, then run:
-
-```bash
-syntaxbench fetch
-syntaxbench validate
+```sh
+python -m pytest -q tests/test_release_notebook.py
 ```
 
-Validation reads the nine official files from `data/rnn_agr_simple/` without modifying them or downloading anything. It rejects unknown POS labels, empty preambles, missing or empty files, invalid UTF-8 and malformed tab-separated rows. The JSON report at `data/validation-manifest.json` records per-file SHA-256, sample and label counts, and exact duplicate-row counts (duplicates are reported, not removed). Original preamble whitespace is preserved. The report does not establish cross-split isolation or attractor membership; those are separate validation stages.
+These are direct dependency pins, not a fully transitive lock. See [dependency profiles](docs/dependencies.md).
 
-## Running Tests
+## Results: evidence and boundaries
 
-```bash
-pytest              # run all 26 tests
-pytest tests/ -v    # verbose output
+| Evidence | Status |
+|---|---|
+| Fictional four-example primary test | Majority control is 2/4 by fixture construction; the actual classifier score is generated and verified, not presented as an official finding. |
+| Tiny end-to-end checkpoint and metric integration | Supported model families have bounded runtime tests; fixture scope recorded in the artifacts. |
+| Official Linzen / BLiMP matched model experiments | **Not yet verified.** Exact-data integrity is distinct from model efficacy. |
+| Original human behavioral comparison | **Blocked** on original study identification, usage/consent rights, schema and disclosure review. |
+| Public model/demo release | **Not authorized or verified.** |
+
+Legacy reported validation percentages lack matched run receipts and are deliberately not reproduced here as results. The [benchmark protocol](docs/benchmark-protocol.md) specifies split boundaries, denominator handling and calibration semantics. See [minimal pairs](docs/minimal-pairs.md), [interpretability](docs/interpretability.md), and [research-report generation](docs/research-report.md).
+
+## Local interactive playground
+
+A separate private Gradio environment is required because the current Gradio dependency stack conflicts with the canonical ML Transformers pin.
+
+```sh
+python3.11 -m venv .venv-demo
+source .venv-demo/bin/activate
+python -m pip install '.[demo]'
+syntaxbench demo
 ```
 
-## How It Works
+Open `http://127.0.0.1:7860` on your own machine. It uses actual tiny fictional checkpoints, not a remote inference service. Model revision and availability are visible; winning-label probability is uncalibrated. Signed token sensitivity is not a causal explanation. Do not enter confidential data or expose the port. [Demo instructions and limits](docs/private-demo.md).
 
-### Data
+## Testing and methodology
 
-The dataset contains ~142K sentence preambles labeled with the verb form that should follow:
-- **VBZ** (singular) → label `0` — e.g., "the cat" → *runs*
-- **VBP** (plural) → label `1` — e.g., "the cats" → *run*
-
-The challenge increases with **agreement attractors** — nouns of the opposite number between the subject and verb (e.g., "the key to the **cabinets**" should still take a singular verb).
-
-### Models
-
-**LSTM:** Word2Vec embeddings (250d) → LSTM (128 hidden) → Dense layers with dropout → softmax classification. Trained with RMSprop and categorical cross-entropy.
-
-**Transformer encoders:** BERT, DistilBERT and RoBERTa use explicit local or immutable-revision checkpoints and a common classification protocol. See [training, verified artifacts and GPT-2 preference](docs/transformers.md).
-
-### Evaluation
-
-Trained models are evaluated against human behavioral data from three psycholinguistic paradigms (SPEEDED_RSVP, SPEEDED_SPR, UNSPEEDED) to compare neural network agreement patterns with human reading behavior.
-
-## Tech Stack
-
-- TensorFlow / Keras — LSTM training
-- PyTorch / HuggingFace Transformers — BERT fine-tuning
-- Gensim — Word2Vec embeddings
-- scikit-learn — Train/test splitting
-- matplotlib — Visualization
-
-## Citation
-
-This work builds on:
-
-```bibtex
-@article{linzen2016assessing,
-    Author = {Linzen, Tal and Dupoux, Emmanuel and Goldberg, Yoav},
-    Journal = {Transactions of the Association for Computational Linguistics},
-    Title = {Assessing the ability of {LSTMs} to learn syntax-sensitive dependencies},
-    Volume = {4},
-    Pages = {521--535},
-    Year = {2016}
-}
+```sh
+python -m pytest tests/
+flake8 . --ignore=E501 --max-line-length=120
 ```
 
-## License
+Canonical CI tests Python 3.10 and 3.11, package installation and entry points. Independent demo CI verifies a compatible local Gradio and CPU runtime using actual HTTP inference and browser interaction. Notebook CI executes clean cells and verifies generated receipts. These are engineering checks; official full-run results need separately authorized data and verified run profiles.
 
-The historical README identified MIT as the project license, but the license text and authorization remain unverified. See [dataset cards and usage restrictions](docs/dataset-cards.md). Software licensing does not establish dataset redistribution rights.
+| Reference | Contents |
+|---|---|
+| [Dataset cards](docs/dataset-cards.md) · [official splits](docs/official-splits.md) · [attractors](docs/attractor-subsets.md) | Provenance, rights, split boundaries |
+| [Experiments](docs/experiments.md) · [supervised models](docs/supervised-baselines.md) · [transformers](docs/transformers.md) | Training, selection and local inference |
+| [Human data card](docs/human-data-card.md) | Restricted original study and fictional protocol |
+| [Fixture model cards](docs/fixture-model-cards.md) | Intended uses, provenance, scope and limitations |
+| [Changelog](CHANGELOG.md) · [release readiness](docs/release-readiness.md) | Verified changes and unresolved approvals |
+
+## Citation and licensing
+
+Cite the [project repository metadata](CITATION.cff) when referring to the software, and separately cite the original research and datasets. Project citation maintainers and actual software license require owner review. The previous README claimed MIT without a confirmed root LICENSE; **no new license grant is made here**. Data and model redistribution rights are separate. See [rights and release status](docs/release-readiness.md).

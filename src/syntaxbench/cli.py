@@ -77,6 +77,11 @@ def main(argv=None, project_root=None):
     ready.add_argument("--suite", type=Path, required=True)
     ready.add_argument("--require-ready", action="store_true", help="Exit nonzero when release gates remain")
 
+    blimp = subparsers.add_parser("blimp-integrity", help="Audit approved local pinned BLiMP files; no model scoring")
+    blimp.add_argument("--source", type=Path, required=True)
+    blimp.add_argument("--output", type=Path, required=True)
+    blimp.add_argument("--confirm-authorized-data", action="store_true")
+
     evl = subparsers.add_parser("evaluate", help="Legacy human-study evaluator (blocked pending authorization)")
     evl.add_argument("--model", choices=["lstm", "rnn", "bert"], required=True, help="Model to evaluate")
 
@@ -207,6 +212,13 @@ def main(argv=None, project_root=None):
             if args.require_ready and not readiness["ready_for_release"]:
                 raise SystemExit(2)
         except (OSError, ValueError, ImportError) as exc:
+            parser.error(str(exc))
+
+    elif args.command == "blimp-integrity":
+        from .minimal_pairs import write_blimp_integrity_audit
+        try:
+            print(write_blimp_integrity_audit(args.source, args.output, confirm_authorized_data=args.confirm_authorized_data))
+        except (OSError, ValueError) as exc:
             parser.error(str(exc))
 
     elif args.command == "evaluate":

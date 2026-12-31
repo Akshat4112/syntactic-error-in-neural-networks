@@ -1,6 +1,6 @@
 # Dataset cards and usage restrictions
 
-Review date: 2026-11-22. This document records provenance, not a grant of rights.
+Reviewed 2026-11-22; source-rights clarification and BLiMP integrity audit 2026-12-31. This document records provenance, not a grant of rights.
 
 ## Linzen agreement benchmark
 
@@ -10,11 +10,11 @@ Source: [upstream README at pinned revision](https://github.com/TalLinzen/rnn_ag
 - Archive: https://tallinzen.net/media/rnn_agreement/rnn_agr_simple.tar.gz
 - SHA-256: `3e0e0c194696dc53378791ac9a75a35d134f4de0dc9253de7cc0a5c8e48b3142` (see `src/syntaxbench/fetch.py`; measured in [fetch verification](https://github.com/Akshat4112/syntactic-error-in-neural-networks/actions/runs/44922540789)).
 - Official files: numpred.train, numpred.val, numpred.test and numpred.test.0 through numpred.test.5; labels VBZ = 0, VBP = 1. Fit preprocessing on train only, tune on validation, report held-out test separately. See [attractor subsets](attractor-subsets.md) for measured denominators and overlapping records; do not pool overlapping cohorts as unique observations.
-- Run `syntaxbench fetch` then `syntaxbench validate` to obtain a per-file checksum, counts and duplicate manifest. Preserve raw files separately from derived outputs; do not commit newly downloaded records.
+- Existing integrity CI has verified the pinned archive and aggregate counts. Any further acquisition or training requires an explicit approved use decision and compatible compute. Preserve raw files separately from derived outputs; do not commit newly downloaded records.
 
 ### Terms and limitations
 
-The pinned upstream README provides a download and citation request but no explicit redistribution license. A request for the upstream root LICENSE at the pinned revision returned 404; this is not proof that no terms exist elsewhere. Wikipedia source attribution and applicable terms may also matter. Redistribution of raw/derived datasets and publication of checkpoints remain **unresolved** pending documented rights review. Do not infer permission from download availability, citation, or the software license. Existing tracked copies are not evidence of authorization; audit them before release and arrange any necessary remediation with the owner.
+The exact pinned upstream [LICENSE.md](https://github.com/TalLinzen/rnn_agreement/blob/0001b91aab94c0f834f354a04ed22ba15cefd8da/LICENSE.md) contains MIT terms for software and associated documentation. The previously checked filename LICENSE was not the actual LICENSE.md. The pinned README offers the simple dependency archive to researchers and requests citation for academic use of the data/code, providing evidence of intended academic analysis. It is not a blanket grant to redistribute the corpus or resulting checkpoints. Wikipedia text has its own attribution and share-alike requirements; exact original article and revision provenance of the archive remains unverified (see [Wikimedia's reuse guidance](https://foundation.wikimedia.org/wiki/Legal:Wikimedia_Developer_App_Guidelines/en)). The 2016 paper's CC BY 4.0 license covers the publication, not automatically the archive. A private, nonredistributive academic benchmark could be considered following an explicit owner use decision, verified source provenance and compatible resources; no further official-data acquisition/training has been authorized here. Redistribution of raw/derived data and publication of weights remain **unresolved**. The parent project's own software license is independent of the upstream MIT file. Existing tracked copies do not establish authorization; review them before release. See [official execution readiness](official-execution-readiness.md).
 
 This benchmark measures a specific binary agreement task, not general grammatical competence. Record overlap and imbalance, and distinguish official primary test results from cohort results and smoke runs.
 
@@ -26,10 +26,10 @@ After clearance, distinguish grammatical target, human correctness and model pre
 
 ## Software and release gate
 
-The project README asserts MIT, but a root LICENSE request on main returned 404 during this review. Confirm authorization and the actual license text in SYN-049 rather than treating the claim as verified. This documentation does not relicense existing material. SYN-010 documents unresolved restrictions; SYN-031, SYN-045 and SYN-049 must enforce relevant permission gates before human-data analysis, checkpoint publication or release.
+The historical project README asserted MIT, but a root LICENSE request on main returned 404 during this review. Confirm authorization and the actual license text in SYN-049 rather than treating the claim as verified. This documentation does not relicense existing material. SYN-010 documents unresolved restrictions; SYN-031, SYN-045 and SYN-049 must enforce relevant permission gates before human-data analysis, checkpoint publication or release.
 
 ## BLiMP subject–verb agreement extension
 
-The [minimal-pair protocol](minimal-pairs.md) records the source's CC BY 4.0 notice, citation, pinned revision and file identities. No original BLiMP bytes have been fetched, evaluated or redistributed here. Explicit approved local data/model use remains required; no grant of rights for other corpora is implied.
+The [minimal-pair protocol](minimal-pairs.md) records the source's CC BY 4.0 notice, citation, pinned revision and file identities. Explicitly approved retrieval of six licensed files at the pinned revision was verified by the actual local loader (6,000 pairs). Only the [aggregate integrity receipt](blimp-source-integrity.json) is in this repository; no raw BLiMP files were copied here and no actual model scoring/official training leakage was measured. Separate model/data authorization remains required.
 
 See the [blocked human data card and fictional analysis protocol](human-data-card.md). The legacy evaluator now fails closed before any file access. Historical tracked records are unchanged and publication/remediation remains unresolved.

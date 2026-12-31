@@ -187,3 +187,36 @@ def score_minimal_pairs(pairs, sentence_scorer, *, tie_tolerance=1e-8):
     total = sum(counts.values())
     return {"total": total, **counts, "strict_preference_rate": counts["correct"] / total if total else None,
             "tie_policy": "ties retained in denominator, no half-credit"}
+
+
+def write_blimp_integrity_audit(source, output, *, confirm_authorized_data=False):
+    """Audit the six local licensed files against only the invented training fixture.
+
+    This does not download data, score any model, or assess leakage against the
+    official training partition or pretrained corpora.
+    """
+    if not confirm_authorized_data:
+        raise ValueError("Explicit data-use authorization is required.")
+    source, output = Path(source), Path(output)
+    if source.is_symlink() or "human_behavior_data" in source.resolve().parts:
+        raise ValueError("Use direct authorized BLiMP files outside historical human data.")
+    if output.exists() or output.is_symlink() or "human_behavior_data" in output.resolve().parts:
+        raise ValueError("Use a new aggregate output outside historical human data.")
+    from .fixture_suite import PARTITIONS
+
+    training = [line.split("\t", 1)[1] for line in PARTITIONS["numpred.train"].splitlines()]
+    groups, all_pairs = [], []
+    for paradigm in BLIMP_PINS:
+        pairs, receipt = load_blimp_agreement(source, paradigm, confirm_authorized_data=True)
+        groups.append({"receipt": receipt, "audit_against_fictional_training": leakage_report(pairs, training)})
+        all_pairs.extend(pairs)
+    payload = {"schema_version": 1, "scope": "licensed-source-integrity-and-leakage-method-only",
+               "source": BLIMP_SOURCE, "revision": BLIMP_REVISION, "license": BLIMP_LICENSE,
+               "audit_against": "four invented fixture training preambles; no official training or model evaluation",
+               "groups": groups, "aggregate": leakage_report(all_pairs, training),
+               "official_training_leakage": "Not evaluated", "model_efficacy": "Not evaluated"}
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with output.open("x", encoding="utf-8") as stream:
+        json.dump(payload, stream, indent=2, sort_keys=True, allow_nan=False)
+        stream.write("\n")
+    return output

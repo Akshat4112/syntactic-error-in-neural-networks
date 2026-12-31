@@ -1,5 +1,6 @@
 import hashlib
 import json
+from pathlib import Path
 
 import pytest
 
@@ -82,3 +83,60 @@ def test_causal_full_sentence_sum():
     assert scorer.score("robot is ready") == pytest.approx(expected)
     with pytest.raises(ValueError, match="context"):
         scorer.score("robot " * 8)
+
+
+def test_aggregate_integrity_cli_with_invented_pins(tmp_path, monkeypatch, capsys):
+    from syntaxbench.cli import main
+
+    source = tmp_path / "source"
+    folder = source / "data"
+    folder.mkdir(parents=True)
+    pins = {}
+    for paradigm in ("fictional_a", "fictional_b"):
+        raw = "".join(json.dumps({"UID": paradigm, "pairID": str(i),
+                                  "sentence_good": f"Invented widget {i} is ready.",
+                                  "sentence_bad": f"Invented widget {i} are ready."}) + "\n"
+                      for i in range(1000)).encode()
+        (folder / f"{paradigm}.jsonl").write_bytes(raw)
+        pins[paradigm] = {"bytes": len(raw), "git_blob_sha1": hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest()}
+    monkeypatch.setattr(mp, "BLIMP_PINS", pins)
+    output = tmp_path / "report.json"
+    with pytest.raises(ValueError, match="authorization"):
+        mp.write_blimp_integrity_audit(source, output)
+    assert not output.exists()
+    main(["blimp-integrity", "--source", str(source), "--output", str(output), "--confirm-authorized-data"])
+    assert Path(capsys.readouterr().out.strip()) == output
+    report = json.loads(output.read_text())
+    assert len(report["groups"]) == 2 and report["aggregate"]["pairs"] == 2000
+    assert report["aggregate"]["normalized_duplicate_pairs"] == 1000
+    assert report["aggregate"]["pair_ids_duplicate"] == 0
+    assert report["aggregate"]["training_unique_preambles"] == 4
+    assert report["official_training_leakage"] == report["model_efficacy"] == "Not evaluated"
+    assert "Invented widget" not in output.read_text()
+    with pytest.raises(ValueError, match="new aggregate"):
+        mp.write_blimp_integrity_audit(source, output, confirm_authorized_data=True)
+    path = folder / "fictional_a.jsonl"
+    path.write_bytes(path.read_bytes().replace(b"widget", b"rocket", 1))
+    with pytest.raises(ValueError, match="identity"):
+        mp.write_blimp_integrity_audit(source, tmp_path / "tampered.json", confirm_authorized_data=True)
+    assert not (tmp_path / "tampered.json").exists()
+
+
+def test_recorded_blimp_source_evidence():
+    path = Path(__file__).resolve().parents[1] / "docs/blimp-source-integrity.json"
+    report = json.loads(path.read_text())
+    assert report["scope"] == "licensed-source-integrity-and-leakage-method-only"
+    assert report["revision"] == mp.BLIMP_REVISION and report["license"] == mp.BLIMP_LICENSE
+    groups = {item["receipt"]["paradigm"]: item for item in report["groups"]}
+    assert set(groups) == set(mp.BLIMP_PINS)
+    for paradigm, record in groups.items():
+        assert record["receipt"]["git_blob_sha1"] == mp.BLIMP_PINS[paradigm]["git_blob_sha1"]
+        assert len(record["receipt"]["sha256"]) == 64 and record["receipt"]["count"] == 1000
+        assert record["audit_against_fictional_training"]["normalized_duplicate_pairs"] == 0
+    assert report["aggregate"]["pairs"] == 6000
+    assert report["aggregate"]["normalized_duplicate_pairs"] == 1
+    assert report["aggregate"]["unique_sentences"] == 11993
+    assert report["aggregate"]["pair_ids_duplicate"] == report["aggregate"]["sentence_good_bad_role_overlap"] == 0
+    assert report["aggregate"]["pairs_with_training_exact_sentence"] == 0
+    assert report["aggregate"]["pairs_with_training_strict_sentence_prefix"] == 0
+    assert report["official_training_leakage"] == report["model_efficacy"] == "Not evaluated"

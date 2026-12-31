@@ -1,7 +1,7 @@
 # Dependency profiles
 
 Use Python 3.10 or 3.11 in a fresh virtual environment. CI currently validates
-3.11 on Linux. Other platforms are not yet certified. The installable package provides the `syntaxbench` CLI. Install with
+3.10 and 3.11 on Linux. Other platforms are not yet certified. The installable package provides the `syntaxbench` CLI. Install with
 `python -m pip install -e '.[dev,ml]'` for editable development. The CLI uses
 the current directory as workspace, or pass `--project-root /path/to/workspace`
 before the subcommand. Existing `python code/main.py` invocations retain the
@@ -11,7 +11,9 @@ repository-root workspace after installation. Historical model limitations remai
 | --- | --- | --- |
 | Core | `python -m pip install .` | Dataset preprocessing |
 | Development | `python -m pip install '.[dev]'` | Core plus lint and tests |
-| ML | `python -m pip install '.[ml,dev]'` | Active LSTM/BERT pipeline and tests |
+| ML | `python -m pip install '.[ml,dev]'` | Active model pipeline and tests |
+| Notebook | `python -m pip install '.[ml,dev,notebook]'` | Clean-kernel fictional reproducibility notebook |
+| Private demo | `python -m pip install '.[demo]'` | Isolated Gradio environment; do not combine with `ml` |
 
 For Linux CPU-only PyTorch, install the CPU wheel before the ML profile:
 
@@ -38,4 +40,4 @@ The archive extra is separate and is not validated by active-pipeline CI.
 The original 2023 environment is preserved in requirements/legacy-2023.txt
 for historical reference, not recommended as an install target. It contains
 platform-specific and outdated pins. No model performance claims are made
-by this migration; full training and inference repairs are later tasks.
+by this migration; bounded fictional inference is tested, official full training remains gated.

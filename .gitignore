@@ -25,3 +25,8 @@ wandb/
 runs/
 .pytest_cache/
 .ruff_cache/
+
+# Local reproducibility environments and notebook autosaves
+.venv/
+.venv-demo/
+.ipynb_checkpoints/

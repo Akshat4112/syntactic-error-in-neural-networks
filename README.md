@@ -43,8 +43,8 @@ Use Python 3.10 or 3.11 on Linux. For CPU-only development, in a fresh environme
 ```sh
 python3.11 -m venv .venv
 source .venv/bin/activate
-python -m pip install torch==2.3.1 --index-url https://download.pytorch.org/whl/cpu
-python -m pip install '.[dev,ml,notebook]'
+python -m pip install -c requirements/maintenance-constraints.txt torch==2.3.1 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -c requirements/maintenance-constraints.txt '.[dev,ml,notebook]'
 python -m pip check
 syntaxbench --help
 syntaxbench fixture-suite --output runs/fictional-suite
@@ -65,7 +65,7 @@ See the [reproducibility protocol](docs/reproducibility.md) and [clean executabl
 python -m pytest -q tests/test_release_notebook.py
 ```
 
-These are direct dependency pins, not a fully transitive lock. See [dependency profiles](docs/dependencies.md) and [official execution readiness](docs/official-execution-readiness.md).
+These are direct dependency pins plus a small tested maintenance constraint subset, not a fully transitive lock. See [dependency profiles](docs/dependencies.md) and [official execution readiness](docs/official-execution-readiness.md).
 
 ## Results: evidence and boundaries
 
@@ -86,7 +86,7 @@ A separate private Gradio environment is required because the current Gradio dep
 ```sh
 python3.11 -m venv .venv-demo
 source .venv-demo/bin/activate
-python -m pip install '.[demo]'
+python -m pip install -c requirements/maintenance-constraints.txt '.[demo]'
 syntaxbench demo
 ```
 

@@ -112,3 +112,5 @@ benchmark claim follows from fixture tests.
 
 
 The tracked [common experiment runner](experiments.md) supports RNN, native Keras LSTM and all three local encoders with source/config/epoch receipts. For official RNN/LSTM/BERT comparison, the adapter accepts a completed tracked run root, verifies exact source fingerprint, config, training/validation split receipts, checkpoint manifest and earliest maximal validation-selected epoch. Direct legacy BERT/LSTM bundles remain a separate compatibility path and do not imply this tracked selection protocol. Actual fixture runtime tests verify the adapter and rejection of fixture scope as official. No official training or benchmark scores were generated here.
+
+See [official execution readiness](official-execution-readiness.md) for measured row workload, outstanding use/compute decisions and the bounded preflight plan. No official training was performed as part of this source/compute assessment.

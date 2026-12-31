@@ -1,0 +1,162 @@
+{
+  "aggregate": {
+    "limitations": "Exact/prefix only; no evidence about pretrained-model contamination or near paraphrases.",
+    "normalization": "Unicode casefold and whitespace, punctuation unchanged",
+    "normalized_duplicate_pairs": 1,
+    "pair_ids_duplicate": 0,
+    "pairs": 6000,
+    "pairs_with_training_exact_sentence": 0,
+    "pairs_with_training_strict_sentence_prefix": 0,
+    "sentence_good_bad_role_overlap": 0,
+    "training_unique_preambles": 4,
+    "unique_sentences": 11993
+  },
+  "audit_against": "four invented fixture training preambles; no official training or model evaluation",
+  "groups": [
+    {
+      "audit_against_fictional_training": {
+        "limitations": "Exact/prefix only; no evidence about pretrained-model contamination or near paraphrases.",
+        "normalization": "Unicode casefold and whitespace, punctuation unchanged",
+        "normalized_duplicate_pairs": 0,
+        "pair_ids_duplicate": 0,
+        "pairs": 1000,
+        "pairs_with_training_exact_sentence": 0,
+        "pairs_with_training_strict_sentence_prefix": 0,
+        "sentence_good_bad_role_overlap": 0,
+        "training_unique_preambles": 4,
+        "unique_sentences": 2000
+      },
+      "receipt": {
+        "count": 1000,
+        "git_blob_sha1": "d454cd7d6b293866b427b6759b88fbb8b9c646bf",
+        "license": "CC-BY-4.0",
+        "paradigm": "distractor_agreement_relational_noun",
+        "revision": "3e56b06fcabca9b30822fc66435fca6b1aa40bb1",
+        "sha256": "37c1553f4c6594b162256edce0f6b40bad1898b311c8aaa69605b526b6494a34",
+        "source": "https://github.com/alexwarstadt/blimp"
+      }
+    },
+    {
+      "audit_against_fictional_training": {
+        "limitations": "Exact/prefix only; no evidence about pretrained-model contamination or near paraphrases.",
+        "normalization": "Unicode casefold and whitespace, punctuation unchanged",
+        "normalized_duplicate_pairs": 0,
+        "pair_ids_duplicate": 0,
+        "pairs": 1000,
+        "pairs_with_training_exact_sentence": 0,
+        "pairs_with_training_strict_sentence_prefix": 0,
+        "sentence_good_bad_role_overlap": 0,
+        "training_unique_preambles": 4,
+        "unique_sentences": 2000
+      },
+      "receipt": {
+        "count": 1000,
+        "git_blob_sha1": "ebc95e27000b7febd42c85151de1cb4a3aa33054",
+        "license": "CC-BY-4.0",
+        "paradigm": "distractor_agreement_relative_clause",
+        "revision": "3e56b06fcabca9b30822fc66435fca6b1aa40bb1",
+        "sha256": "854728b6db8f23f12583f7332b654835351eaedb50783e6f2a3bf6c101b8c422",
+        "source": "https://github.com/alexwarstadt/blimp"
+      }
+    },
+    {
+      "audit_against_fictional_training": {
+        "limitations": "Exact/prefix only; no evidence about pretrained-model contamination or near paraphrases.",
+        "normalization": "Unicode casefold and whitespace, punctuation unchanged",
+        "normalized_duplicate_pairs": 0,
+        "pair_ids_duplicate": 0,
+        "pairs": 1000,
+        "pairs_with_training_exact_sentence": 0,
+        "pairs_with_training_strict_sentence_prefix": 0,
+        "sentence_good_bad_role_overlap": 0,
+        "training_unique_preambles": 4,
+        "unique_sentences": 2000
+      },
+      "receipt": {
+        "count": 1000,
+        "git_blob_sha1": "99a06c91da16d40695e3cfadeef69609b8e6e992",
+        "license": "CC-BY-4.0",
+        "paradigm": "irregular_plural_subject_verb_agreement_1",
+        "revision": "3e56b06fcabca9b30822fc66435fca6b1aa40bb1",
+        "sha256": "0066174143671bffa54232d89254d14221afab666273edfefdfb625fbb75e226",
+        "source": "https://github.com/alexwarstadt/blimp"
+      }
+    },
+    {
+      "audit_against_fictional_training": {
+        "limitations": "Exact/prefix only; no evidence about pretrained-model contamination or near paraphrases.",
+        "normalization": "Unicode casefold and whitespace, punctuation unchanged",
+        "normalized_duplicate_pairs": 0,
+        "pair_ids_duplicate": 0,
+        "pairs": 1000,
+        "pairs_with_training_exact_sentence": 0,
+        "pairs_with_training_strict_sentence_prefix": 0,
+        "sentence_good_bad_role_overlap": 0,
+        "training_unique_preambles": 4,
+        "unique_sentences": 2000
+      },
+      "receipt": {
+        "count": 1000,
+        "git_blob_sha1": "1065055efd751d24dd998cb2c271870f0bace652",
+        "license": "CC-BY-4.0",
+        "paradigm": "irregular_plural_subject_verb_agreement_2",
+        "revision": "3e56b06fcabca9b30822fc66435fca6b1aa40bb1",
+        "sha256": "9b22db814e7b7251f4abafe8beb9616f2f46eaa58f7cdb701cbc737cc8f1a124",
+        "source": "https://github.com/alexwarstadt/blimp"
+      }
+    },
+    {
+      "audit_against_fictional_training": {
+        "limitations": "Exact/prefix only; no evidence about pretrained-model contamination or near paraphrases.",
+        "normalization": "Unicode casefold and whitespace, punctuation unchanged",
+        "normalized_duplicate_pairs": 0,
+        "pair_ids_duplicate": 0,
+        "pairs": 1000,
+        "pairs_with_training_exact_sentence": 0,
+        "pairs_with_training_strict_sentence_prefix": 0,
+        "sentence_good_bad_role_overlap": 0,
+        "training_unique_preambles": 4,
+        "unique_sentences": 2000
+      },
+      "receipt": {
+        "count": 1000,
+        "git_blob_sha1": "846083500c7e341c24c1f7411aa624de85f148bb",
+        "license": "CC-BY-4.0",
+        "paradigm": "regular_plural_subject_verb_agreement_1",
+        "revision": "3e56b06fcabca9b30822fc66435fca6b1aa40bb1",
+        "sha256": "1a18d94062c8e792c0a200a3b00dff0e051a92bb084c05e9b5e5c73bee32a620",
+        "source": "https://github.com/alexwarstadt/blimp"
+      }
+    },
+    {
+      "audit_against_fictional_training": {
+        "limitations": "Exact/prefix only; no evidence about pretrained-model contamination or near paraphrases.",
+        "normalization": "Unicode casefold and whitespace, punctuation unchanged",
+        "normalized_duplicate_pairs": 0,
+        "pair_ids_duplicate": 0,
+        "pairs": 1000,
+        "pairs_with_training_exact_sentence": 0,
+        "pairs_with_training_strict_sentence_prefix": 0,
+        "sentence_good_bad_role_overlap": 0,
+        "training_unique_preambles": 4,
+        "unique_sentences": 2000
+      },
+      "receipt": {
+        "count": 1000,
+        "git_blob_sha1": "a0a39113346823981537f4bbdd4635c87eaed1e5",
+        "license": "CC-BY-4.0",
+        "paradigm": "regular_plural_subject_verb_agreement_2",
+        "revision": "3e56b06fcabca9b30822fc66435fca6b1aa40bb1",
+        "sha256": "e5b4668811e63b00ac4c9569cb9553281a39c21df43256905ad78e59ae24942c",
+        "source": "https://github.com/alexwarstadt/blimp"
+      }
+    }
+  ],
+  "license": "CC-BY-4.0",
+  "model_efficacy": "Not evaluated",
+  "official_training_leakage": "Not evaluated",
+  "revision": "3e56b06fcabca9b30822fc66435fca6b1aa40bb1",
+  "schema_version": 1,
+  "scope": "licensed-source-integrity-and-leakage-method-only",
+  "source": "https://github.com/alexwarstadt/blimp"
+}

@@ -65,7 +65,7 @@ See the [reproducibility protocol](docs/reproducibility.md) and [clean executabl
 python -m pytest -q tests/test_release_notebook.py
 ```
 
-These are direct dependency pins, not a fully transitive lock. See [dependency profiles](docs/dependencies.md).
+These are direct dependency pins, not a fully transitive lock. See [dependency profiles](docs/dependencies.md) and [official execution readiness](docs/official-execution-readiness.md).
 
 ## Results: evidence and boundaries
 
@@ -73,7 +73,7 @@ These are direct dependency pins, not a fully transitive lock. See [dependency p
 |---|---|
 | Fictional four-example primary test | Majority control is 2/4 by fixture construction; the actual classifier score is generated and verified, not presented as an official finding. |
 | Tiny end-to-end checkpoint and metric integration | Supported model families have bounded runtime tests; fixture scope recorded in the artifacts. |
-| Official Linzen / BLiMP matched model experiments | **Not yet verified.** Exact-data integrity is distinct from model efficacy. |
+| Official Linzen / BLiMP matched model experiments | **Not yet verified.** [Six-file BLiMP source integrity](docs/blimp-source-integrity.json) and pinned Linzen archive integrity are distinct from model efficacy. |
 | Original human behavioral comparison | **Blocked** on original study identification, usage/consent rights, schema and disclosure review. |
 | Public model/demo release | **Not authorized or verified.** |
 

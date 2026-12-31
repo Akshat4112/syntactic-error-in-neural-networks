@@ -27,3 +27,7 @@ After clearance, distinguish grammatical target, human correctness and model pre
 ## Software and release gate
 
 The project README asserts MIT, but a root LICENSE request on main returned 404 during this review. Confirm authorization and the actual license text in SYN-049 rather than treating the claim as verified. This documentation does not relicense existing material. SYN-010 documents unresolved restrictions; SYN-031, SYN-045 and SYN-049 must enforce relevant permission gates before human-data analysis, checkpoint publication or release.
+
+## BLiMP subject–verb agreement extension
+
+The [minimal-pair protocol](minimal-pairs.md) records the source's CC BY 4.0 notice, citation, pinned revision and file identities. No original BLiMP bytes have been fetched, evaluated or redistributed here. Explicit approved local data/model use remains required; no grant of rights for other corpora is implied.

@@ -40,6 +40,10 @@ def main(argv=None, project_root=None):
     exp.add_argument("--commit", help="Declared full Git commit for the executed source")
     exp.add_argument("--confirm-authorized-data", action="store_true")
 
+    bench = subparsers.add_parser("benchmark-fixture", help="Compare majority and logistic on bounded fictional data")
+    bench.add_argument("--output", type=Path, required=True)
+    bench.add_argument("--seed", type=int, default=7)
+
     evl = subparsers.add_parser("evaluate", help="Evaluate a trained model against human data")
     evl.add_argument("--model", choices=["lstm", "rnn", "bert"], required=True, help="Model to evaluate")
 
@@ -95,6 +99,20 @@ def main(argv=None, project_root=None):
             runs = args.runs if args.runs.is_absolute() else args.project_root / args.runs
             print(run_experiment(args.project_root, config, runs, declared_commit=args.commit,
                                  confirm_authorized_data=args.confirm_authorized_data))
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+
+    elif args.command == "benchmark-fixture":
+        from .benchmark import ModelSpec, run_fixture_comparison
+        from .experiment_data import read_partition
+        from .logistic import LogisticBaseline
+        from .prediction import Predictor
+        try:
+            records, _ = read_partition(args.project_root, "train", fixture_scope=True)
+            model = LogisticBaseline.fit(records, seed=args.seed)
+            spec = ModelSpec("logistic", args.seed, Predictor(model, "logistic-fixture"),
+                             {"training_scope": "fictional-fixture"})
+            print(run_fixture_comparison(args.project_root, [spec], args.output))
         except (OSError, ValueError) as exc:
             parser.error(str(exc))
 

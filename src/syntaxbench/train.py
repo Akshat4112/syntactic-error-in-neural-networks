@@ -1,20 +1,18 @@
 import os
 from pathlib import Path
 
-import datasets
-import evaluate
 import gensim
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import tensorflow as tf
 import torch
-from datasets import Dataset
 from keras.initializers import Constant
 from keras.layers import Dense, Embedding, LSTM, Dropout
 from keras.models import Sequential
 from .dataset import fit_training_texts
-from transformers import TrainingArguments, AutoModelForSequenceClassification, Trainer, AutoTokenizer
+from .artifacts import write_manifest
+from .lstm import LSTM_FILES, LSTM_PREPROCESSING
 
 try:
     from keras.preprocessing.text import Tokenizer
@@ -91,6 +89,12 @@ class training_model:
         model.save(str(self.project_root / "models" / "LSTM_model.keras"))
         (self.project_root / "models" / "LSTM_tokenizer.json").write_text(
             self.tokenizer.to_json(), encoding="utf-8")
+        write_manifest(self.project_root / "models", "lstm", LSTM_FILES,
+                       {"max_length": self.max_len, "vocab_size": self.vocab_size,
+                        "embedding_dim": self.embedding_dim, "parameter_count": model.count_params(),
+                        "architecture": "embedding-lstm128-dense64-dense64-softmax2",
+                        "epochs": num_epochs,
+                        "optimizer": "RMSprop", "learning_rate": 1e-3}, LSTM_PREPROCESSING)
 
         # Plot training & validation accuracy and loss curves
         plt.figure()
@@ -112,42 +116,10 @@ class training_model:
         plt.savefig(str(self.project_root / "figures" / "model_accuracy_LSTM.png"))
         print("Figures saved successfully")
 
-    def train_bert_hugging_face(self, num_epochs=10):
-        ds_train = Dataset.from_pandas(self.df_train)
-        ds_test = Dataset.from_pandas(self.df_test)
-        ds = datasets.DatasetDict({"train": ds_train, "validation": Dataset.from_pandas(self.df_val), "test": ds_test})
-        tokenizer = AutoTokenizer.from_pretrained("bert-base-cased")
+    def train_bert_hugging_face(self, num_epochs=10, *, source, **kwargs):
+        """Compatibility entry point; no LSTM preprocessing is required."""
+        from .transformer import train_encoder
 
-        def tokenize_function(examples):
-            return tokenizer(examples["text"], padding="max_length", truncation=True)
-
-        metric = evaluate.load("accuracy")
-
-        def compute_metrics(eval_pred):
-            logits, labels = eval_pred
-            predictions = np.argmax(logits, axis=-1)
-            return metric.compute(predictions=predictions, references=labels)
-
-        tokenized_datasets = ds.map(tokenize_function, batched=True)
-        train_dataset = tokenized_datasets["train"]
-        eval_dataset = tokenized_datasets["validation"]
-        test_dataset = tokenized_datasets["test"]
-        model = AutoModelForSequenceClassification.from_pretrained("bert-base-cased", num_labels=2)
-        training_args = TrainingArguments(
-            output_dir=str(self.project_root / "models" / "test_trainer"),
-            evaluation_strategy="epoch",
-            report_to=None,
-            num_train_epochs=num_epochs,
-        )
-        trainer = Trainer(
-            model=model,
-            args=training_args,
-            train_dataset=train_dataset,
-            eval_dataset=eval_dataset,
-            tokenizer=tokenizer,
-            compute_metrics=compute_metrics,
-        )
-
-        trainer.train()
-        trainer.save_model(str(self.project_root / "models" / "training_model_bert_full_data"))
-        trainer.predict(test_dataset)
+        return train_encoder(self.project_root, "bert", source,
+                             self.project_root / "models/training_model_bert_full_data",
+                             epochs=num_epochs, **kwargs)

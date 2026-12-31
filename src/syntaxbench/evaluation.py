@@ -7,7 +7,7 @@ import torch
 from keras.models import load_model
 from .lstm import load_lstm_predictor
 from tqdm import tqdm
-from transformers import AutoTokenizer, pipeline, AutoModelForSequenceClassification
+from .transformer import load_encoder
 
 
 class evaluation:
@@ -54,11 +54,5 @@ class evaluation:
         self._run_inference('RNN', lambda text: model.predict(text))
 
     def evaluate_bert(self):
-        tokenizer = AutoTokenizer.from_pretrained("bert-base-cased")
-        model = AutoModelForSequenceClassification.from_pretrained(
-            str(self.project_root / 'models' / 'training_model_bert_full_data')
-        )
-        print("Model loaded successfully")
-        device = 0 if torch.cuda.is_available() else -1
-        classifier = pipeline(task="text-classification", model=model, tokenizer=tokenizer, device=device)
-        self._run_inference('BERT', lambda text: classifier(text)[0]['label'])
+        model = load_encoder(self.project_root / "models/training_model_bert_full_data", "bert")
+        self._run_inference("BERT", lambda text: model.predict([text])[0])

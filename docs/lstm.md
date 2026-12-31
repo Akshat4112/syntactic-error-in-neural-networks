@@ -23,9 +23,10 @@ predict = load_lstm_predictor("models")
 label = predict("the keys to the cabinet")
 ```
 
-Use only trusted locally generated model/tokenizer pairs. Checksummed
-artifact manifests and compatibility validation are tracked separately in
-SYN-015. The CPU smoke test exercises actual training and reloaded text
+Use only trusted locally generated model/tokenizer pairs. Training writes a checksummed manifest with canonical labels, configuration
+and preprocessing. The active loader rejects missing or mismatched manifests;
+older unchecked checkpoints must be retrained. Hashes detect corruption and
+mismatched files, not malicious tampering. The CPU smoke test exercises actual training and reloaded text
 inference; it does not establish held-out accuracy.
 
 ```sh

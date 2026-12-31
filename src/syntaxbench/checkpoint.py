@@ -35,7 +35,11 @@ class CheckpointManager:
         if not math.isfinite(validation_accuracy) or not 0 <= validation_accuracy <= 1:
             raise ValueError("Invalid validation metric.")
         key = f"epoch-{epoch:06d}"
-        path = save_classifier_bundle(model, self.root / key, self.kind, self.training_config)
+        if self.kind in {"lstm", "bert", "distilbert", "roberta"}:
+            from .cross_family import save_family_bundle
+            path = save_family_bundle(model, self.root / key, self.kind, self.training_config)
+        else:
+            path = save_classifier_bundle(model, self.root / key, self.kind, self.training_config)
         payload = {"schema_version": 1, "epoch": epoch, "checkpoint": key,
                    "kind": self.kind, "validation_accuracy": validation_accuracy,
                    "manifest_sha256": digest(path)}
@@ -67,4 +71,7 @@ def restore(root, pointer, kind):
     manifest = directory / MANIFEST
     if directory.is_symlink() or manifest.is_symlink() or digest(manifest) != receipt.get("manifest_sha256"):
         raise ValueError("Checkpoint manifest checksum mismatch.")
+    if kind in {"lstm", "bert", "distilbert", "roberta"}:
+        from .cross_family import load_family_bundle
+        return load_family_bundle(directory, kind), receipt
     return load_classifier_bundle(directory, kind), receipt

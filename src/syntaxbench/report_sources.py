@@ -291,7 +291,7 @@ def load_learning_fixture(root):
     config, config_sha = _json(root / "config.json")
     if run.get("schema_version") != 1 or run.get("status") != "success" or config.get("data_scope") != "fixture":
         raise ValueError("Only completed fictional experiment manifests are accepted.")
-    if config.get("model") not in {"logistic", "rnn", "gru", "bilstm"} or type(config.get("seed")) is not int:
+    if config.get("model") not in {"logistic", "rnn", "gru", "bilstm", "lstm", "bert", "distilbert", "roberta"} or type(config.get("seed")) is not int:
         raise ValueError("Unexpected fixture experiment model or seed.")
     if run.get("config") != config or not HEX64.fullmatch(run.get("source_sha256", "")):
         raise ValueError("Experiment configuration/source receipt mismatch.")

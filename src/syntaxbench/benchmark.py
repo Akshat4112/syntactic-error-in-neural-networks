@@ -203,15 +203,15 @@ class CheckpointRequest:
     path: Path
 
 
-def _matching_training(config, seed, train_receipt, validation_receipt, splits_key):
+def _matching_training(config, seed, train_receipt, validation_receipt, splits_key, expected_scope="official-splits"):
     _seed(seed)
     if not isinstance(config, dict):
         raise ValueError("Invalid checkpoint provenance configuration.")
     scope = config.get("data_scope")
     splits = config.get(splits_key)
-    if any((scope != "official-splits", type(config.get("seed")) is not int,
+    if any((scope != expected_scope, type(config.get("seed")) is not int,
             config.get("seed") != seed, not isinstance(splits, dict))):
-        raise ValueError("Checkpoint is missing matching official training scope/seed/split provenance.")
+        raise ValueError("Checkpoint is missing matching training scope/seed/split provenance.")
     if any((splits.get("train") != train_receipt, splits.get("validation") != validation_receipt)):
         raise ValueError("Checkpoint training partitions differ from the verified official data.")
 
@@ -225,29 +225,61 @@ def _regular_json(path):
     return doc
 
 
-def _load_official_request(request, train_receipt, validation_receipt):
+def _load_tracked_request(request, train_receipt, validation_receipt, *, expected_scope="official-splits"):
+    """Read an immutable tracked run's best checkpoint, verify its selection and provenance."""
     from .checkpoint import restore
+
+    root = Path(request.path)
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError("Tracked checkpoint run must be a trusted direct local directory.")
+    record_path = root / "run.json"
+    record = _regular_json(record_path)
+    config = record.get("config", {})
+    source_hash = record.get("source_sha256")
+    if not isinstance(config, dict) or not isinstance(source_hash, str):
+        raise ValueError("Invalid tracked run configuration or source hash.")
+    if any((record.get("schema_version") != 1, record.get("status") != "success",
+            config.get("model") != request.kind, _regular_json(root / "config.json") != config,
+            not SHA256.fullmatch(source_hash))):
+        raise ValueError("Tracked checkpoint requires a completed, matching run receipt.")
+    scope = {**config, "split_receipts": record.get("split_receipts")}
+    _matching_training(scope, request.seed, train_receipt, validation_receipt, "split_receipts", expected_scope)
+    epochs = record.get("epochs")
+    if not isinstance(epochs, list) or not epochs or any(not isinstance(entry, dict) for entry in epochs):
+        raise ValueError("Missing validation epoch history.")
+    if any(entry.get("epoch") != index or entry.get("kind") != request.kind for index, entry in enumerate(epochs, 1)):
+        raise ValueError("Invalid tracked epoch sequence.")
+    if any(type(entry.get("validation_accuracy")) not in (int, float) for entry in epochs):
+        raise ValueError("Invalid tracked validation scores.")
+    if any(not 0 <= entry["validation_accuracy"] <= 1 for entry in epochs):
+        raise ValueError("Invalid tracked validation scores.")
+    winner = max(epochs, key=lambda row: row["validation_accuracy"])
+    model, pointer = restore(root / "checkpoints", "best", request.kind)
+    if pointer != winner or pointer["epoch"] != record.get("best_epoch"):
+        raise ValueError("Best checkpoint does not match the validation-selected run receipt.")
+    checkpoint_dir = root / "checkpoints" / pointer["checkpoint"]
+    manifest = _regular_json(checkpoint_dir / MANIFEST)
+    train = manifest.get("config", {}).get("training", {})
+    if request.kind in {"lstm", "bert", "distilbert", "roberta"}:
+        _matching_training(train, request.seed, train_receipt, validation_receipt, "split_receipts", expected_scope)
+        if any(train.get(key) != value for key, value in config.items()):
+            raise ValueError("Tracked checkpoint profile differs from run configuration.")
+    provenance = {"training_scope": "fictional-fixture" if expected_scope == "fixture" else "official-splits",
+                  "checkpoint_sha256": pointer["manifest_sha256"], "run_sha256": digest(record_path)}
+    return ModelSpec(request.kind, request.seed, Predictor(model, f"{request.kind}/seed-{request.seed}"), provenance)
+
+
+def _load_official_request(request, train_receipt, validation_receipt):
     from .lstm import LSTM_FILES, load_lstm_classifier
     from .transformer import _files, load_encoder
 
     root = Path(request.path)
     if root.is_symlink() or not root.is_dir():
         raise ValueError("Checkpoint directory must be a trusted direct local directory.")
+    if request.kind == "rnn" or (root / "run.json").is_file():
+        return _load_tracked_request(request, train_receipt, validation_receipt)
     provenance = {"training_scope": "official-splits"}
-    if request.kind == "rnn":
-        record_path = root / "run.json"
-        record = _regular_json(record_path)
-        config = record.get("config", {})
-        if record.get("schema_version") != 1 or record.get("status") != "success" or config.get("model") != "rnn":
-            raise ValueError("RNN checkpoint requires a completed RNN run receipt.")
-        scope = {**config, "split_receipts": record.get("split_receipts")}
-        _matching_training(scope, request.seed, train_receipt, validation_receipt, "split_receipts")
-        model, pointer = restore(root / "checkpoints", "best", "rnn")
-        if pointer["epoch"] != record.get("best_epoch"):
-            raise ValueError("Best checkpoint does not match the run receipt.")
-        provenance["checkpoint_sha256"] = pointer["manifest_sha256"]
-        provenance["run_sha256"] = digest(record_path)
-    elif request.kind == "bert":
+    if request.kind == "bert":
         manifest = validate_manifest(root, "bert", _files(root))
         _matching_training(manifest["config"], request.seed, train_receipt, validation_receipt, "splits")
         model = load_encoder(root, "bert")

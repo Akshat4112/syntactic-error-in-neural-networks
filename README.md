@@ -15,8 +15,8 @@ The workflow builds on [Linzen, Dupoux & Goldberg (2016)](https://aclanthology.o
 | Capability | Verified engineering scope |
 |---|---|
 | Baselines | Majority, independent POS nearest-noun protocol, logistic regression |
-| Recurrent models | RNN, GRU, BiLSTM checksummed JSON checkpoints; separately verified Keras LSTM |
-| Encoders | BERT, DistilBERT, RoBERTa trusted local/pinned checkpoint training and inference |
+| Recurrent models | RNN, GRU, BiLSTM checksummed JSON and tracked Keras LSTM safe-mode inference checkpoints |
+| Encoders | BERT, DistilBERT, RoBERTa tracked validation-selected local safetensors and separately verified direct trainer |
 | Evaluation | Unified accuracy/coverage, per-class confusion, macro F1, balanced accuracy, probability metrics, cohort receipts |
 | Interpretability | Model-aligned token occlusion, transformer gradient × input and controlled template perturbations |
 | Human-model protocol | Invented repeated-trial data, separate correctness and RT analysis; original study ingestion blocked |

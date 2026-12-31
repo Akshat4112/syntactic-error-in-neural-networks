@@ -39,6 +39,12 @@ def main(argv=None, project_root=None):
     exp.add_argument("--set", dest="overrides", action="append", default=[], metavar="KEY=JSON")
     exp.add_argument("--commit", help="Declared full Git commit for the executed source")
     exp.add_argument("--confirm-authorized-data", action="store_true")
+    exp.add_argument("--encoder-source", type=Path, help="Trusted local encoder source (never remote)")
+    exp.add_argument("--confirm-authorized-model", action="store_true")
+
+    identity = subparsers.add_parser("encoder-source-hash", help="Hash an explicitly authorized local encoder source")
+    identity.add_argument("--source", type=Path, required=True)
+    identity.add_argument("--confirm-authorized-model", action="store_true")
 
     bench = subparsers.add_parser("benchmark-fixture", help="Compare majority and logistic on bounded fictional data")
     bench.add_argument("--output", type=Path, required=True)
@@ -125,7 +131,15 @@ def main(argv=None, project_root=None):
             config = ExperimentConfig.load(args.config, args.overrides)
             runs = args.runs if args.runs.is_absolute() else args.project_root / args.runs
             print(run_experiment(args.project_root, config, runs, declared_commit=args.commit,
-                                 confirm_authorized_data=args.confirm_authorized_data))
+                                 confirm_authorized_data=args.confirm_authorized_data,
+                                 encoder_source=args.encoder_source, confirm_authorized_model=args.confirm_authorized_model))
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+
+    elif args.command == "encoder-source-hash":
+        from .cross_family import source_tree_sha256
+        try:
+            print(source_tree_sha256(args.source, confirm_authorized_model=args.confirm_authorized_model))
         except (OSError, ValueError) as exc:
             parser.error(str(exc))
 

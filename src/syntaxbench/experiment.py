@@ -49,14 +49,18 @@ def seeded_cpu_or_cuda(seed, use_torch, device):
 
 def _environment(config):
     versions = {}
-    for package in ("numpy", "pandas", "torch", "scikit-learn"):
+    for package in ("numpy", "pandas", "torch", "scikit-learn", "tensorflow", "keras",
+                    "transformers", "tokenizers", "safetensors", "gensim"):
         try:
             versions[package] = importlib.metadata.version(package)
         except importlib.metadata.PackageNotFoundError:
             versions[package] = None
     result = {"python": sys.version.split()[0], "platform": platform.platform(),
               "machine": platform.machine(), "packages": versions, "device": config.device,
-              "determinism": "seeded Python/NumPy, seeded Torch initialization/batches, deterministic Torch kernels"}
+              "seed": config.seed,
+              "determinism": ("seeded Python/NumPy/TF, single-worker Word2Vec and TF op determinism (process-global)"
+                              if config.model == "lstm" else
+                              "seeded Python/NumPy and, where used, Torch initialization/batches and deterministic kernels")}
     if config.device == "cuda":
         import torch
         if not torch.cuda.is_available():
@@ -87,11 +91,12 @@ def _accuracy(model, records):
     return float(np.mean(np.asarray(prediction) == np.asarray(labels)))
 
 
-def run_experiment(project_root, config, runs_root, *, declared_commit=None, confirm_authorized_data=False):
+def run_experiment(project_root, config, runs_root, *, declared_commit=None, confirm_authorized_data=False,
+                   encoder_source=None, confirm_authorized_model=False):
     """Train one model, select best validation epoch, evaluate test once.
 
-    The default fixture scope is not a real benchmark. This runner supports
-    the supervised JSON models; encoder training keeps its separate receipt.
+    The default fixture scope is not a real benchmark. All tracked families
+    select checkpoints by validation only and score held-out test once.
     """
     if not isinstance(config, ExperimentConfig):
         raise TypeError("Expected a validated ExperimentConfig.")
@@ -99,6 +104,15 @@ def run_experiment(project_root, config, runs_root, *, declared_commit=None, con
         raise ValueError("Declared commit must be a full Git SHA.")
     if config.data_scope == "official-splits" and not confirm_authorized_data:
         raise ValueError("Explicit data-use authorization is required.")
+    encoders = {"bert", "distilbert", "roberta"}
+    if config.model in encoders:
+        if encoder_source is None or not confirm_authorized_model:
+            raise ValueError("Encoder requires an authorized trusted local model source.")
+    elif encoder_source is not None or confirm_authorized_model:
+        raise ValueError("Encoder source arguments require an encoder profile.")
+    limits = ((config.epochs, 8), (config.embedding_dim, 128), (config.hidden_dim, 128), (config.max_length, 128))
+    if config.data_scope == "fixture" and any(n > limit for n, limit in limits):
+        raise ValueError("Fixture profile exceeds bounded training dimensions.")
     run_id = uuid.uuid4().hex
     root = Path(runs_root) / run_id
     root.mkdir(parents=True, exist_ok=False)
@@ -120,7 +134,8 @@ def run_experiment(project_root, config, runs_root, *, declared_commit=None, con
                 train = records
             else:
                 validation = records
-        manager = CheckpointManager(root / "checkpoints", config.model, config.snapshot())
+        training = {**config.snapshot(), "split_receipts": report["split_receipts"].copy()}
+        manager = CheckpointManager(root / "checkpoints", config.model, training)
 
         def finish_epoch(model, epoch):
             score = _accuracy(model, validation)
@@ -128,10 +143,16 @@ def run_experiment(project_root, config, runs_root, *, declared_commit=None, con
             report["epochs"].append(entry)
             _write(root / "run.json", report)
 
-        with seeded_cpu_or_cuda(config.seed, config.model != "logistic", config.device):
+        with seeded_cpu_or_cuda(config.seed, config.model not in {"logistic", "lstm"}, config.device):
             if config.model == "logistic":
                 model = LogisticBaseline.fit(train, seed=config.seed)
                 finish_epoch(model, 1)
+            elif config.model == "lstm":
+                from .cross_family import fit_lstm
+                fit_lstm(train, config, finish_epoch)
+            elif config.model in encoders:
+                from .cross_family import fit_encoder
+                fit_encoder(train, config, encoder_source, finish_epoch, confirm_authorized_model=confirm_authorized_model)
             else:
                 cls = {"rnn": VanillaRNNClassifier, "gru": GRUClassifier, "bilstm": BiLSTMClassifier}[config.model]
                 cls.fit(train, seed=config.seed, epochs=config.epochs,
@@ -144,8 +165,10 @@ def run_experiment(project_root, config, runs_root, *, declared_commit=None, con
         report["metrics"] = {"validation": {"count": len(validation), "accuracy": receipt["validation_accuracy"]},
                              "test": {"count": len(test), "accuracy": _accuracy(best, test)}}
         report["best_epoch"] = receipt["epoch"]
+        artifact_format = ("checksummed-keras-safe-mode" if config.model == "lstm" else
+                           "checksummed-safetensors" if config.model in encoders else "checksummed-json")
         report["artifacts"] = {"best": "checkpoints/best.json", "last": "checkpoints/last.json",
-                               "config": "config.json", "artifact_format": "checksummed-json"}
+                               "config": "config.json", "artifact_format": artifact_format}
         report["status"] = "success"
     except Exception as exc:
         # Store only the exception class to avoid exposing record text or secrets.

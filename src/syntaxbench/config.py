@@ -2,6 +2,7 @@
 from dataclasses import asdict, dataclass, fields
 import json
 import math
+import re
 from pathlib import Path
 
 
@@ -18,11 +19,12 @@ class ExperimentConfig:
     max_length: int = 128
     device: str = "cpu"
     data_scope: str = "fixture"
+    source_sha256: str | None = None
 
     def __post_init__(self):
         if type(self.schema_version) is not int or self.schema_version != 1:
             raise ValueError("Unsupported experiment config version.")
-        if self.model not in {"logistic", "rnn", "gru", "bilstm"}:
+        if self.model not in {"logistic", "rnn", "gru", "bilstm", "lstm", "bert", "distilbert", "roberta"}:
             raise ValueError("Unsupported supervised experiment model.")
         if type(self.seed) is not int or not 0 <= self.seed < 2**32:
             raise ValueError("Seed must be an unsigned 32-bit integer.")
@@ -35,6 +37,13 @@ class ExperimentConfig:
             raise ValueError("Unsupported device or data scope.")
         if self.model == "logistic" and (self.device != "cpu" or self.epochs != 1):
             raise ValueError("Logistic profiles require CPU and one fit/checkpoint.")
+        if self.model in {"lstm", "bert", "distilbert", "roberta"} and self.device != "cpu":
+            raise ValueError("Tracked Keras LSTM and encoder profiles currently support CPU only.")
+        if self.model in {"bert", "distilbert", "roberta"}:
+            if not isinstance(self.source_sha256, str) or not re.fullmatch(r"[a-f0-9]{64}", self.source_sha256):
+                raise ValueError("Encoder profile requires exact trusted local source SHA-256.")
+        elif self.source_sha256 is not None:
+            raise ValueError("Encoder source hash is only valid for an encoder profile.")
 
     def snapshot(self):
         return asdict(self)

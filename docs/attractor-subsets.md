@@ -20,3 +20,5 @@ Measured on 2026-11-22 in [upstream verification CI](https://github.com/Akshat41
 All unique labeled records in each cohort also occur in the primary test file (1,419,491 rows). The unique union across cohorts is 817,212 records. Bins 0 and 1 share 28 unique labeled records; bins 0 and 2 share one; all other pairwise intersections are zero. These are exact label/preamble comparisons, not original sentence identifiers or proof of syntactic equivalence. Preserve official row membership and report each cohort separately. Duplicate rows and cross-cohort overlap are inherited from the archive; these counts are not model performance metrics.
 
 Fixture validation covers all six bins and shared records. The upstream workflow checks each denominator against the validation manifest.
+
+The [controlled benchmark protocol](benchmark-protocol.md) adds streaming evaluation, strict/answered accuracy, explicit abstentions, per-cohort row-level Wilson intervals, and separate missing/empty fixture-bin status. No measured model results are included here.

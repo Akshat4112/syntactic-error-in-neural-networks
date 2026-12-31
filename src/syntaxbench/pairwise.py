@@ -66,3 +66,36 @@ class CausalPreferenceScorer:
         delta = correct_score - incorrect_score
         outcome = "tie" if abs(delta) <= tie_tolerance else ("correct" if delta > 0 else "incorrect")
         return Preference(correct_score, incorrect_score, correct_n, incorrect_n, outcome)
+
+
+class CausalSentenceScorer:
+    """Full-sentence sum log probability conditioned on an explicit BOS token."""
+
+    method = "causal-sentence-sum-bos-no-eos-v1"
+
+    def __init__(self, model, tokenizer):
+        self.model = model.eval()
+        self.tokenizer = tokenizer
+        bos = getattr(model.config, "bos_token_id", None)
+        if type(bos) is not int or not 0 <= bos < model.config.vocab_size:
+            raise ValueError("Full-sentence scoring requires an explicit model BOS token.")
+        self.bos = bos
+
+    def score(self, sentence):
+        import torch
+
+        if not isinstance(sentence, str) or not sentence.strip():
+            raise ValueError("Expected nonempty sentence.")
+        tokens = self.tokenizer.encode(sentence, add_special_tokens=False)
+        if not tokens:
+            raise ValueError("Sentence has no scoreable tokens.")
+        ids = [self.bos] + tokens
+        if len(ids) > self.model.config.n_positions:
+            raise ValueError("Sentence exceeds context; no truncation.")
+        encoded = torch.tensor([ids], dtype=torch.long, device=next(self.model.parameters()).device)
+        with torch.no_grad():
+            logits = self.model(encoded).logits[0, :-1]
+            score = torch.log_softmax(logits, dim=-1).gather(1, encoded[0, 1:, None]).sum().item()
+        if not math.isfinite(score):
+            raise ValueError("Nonfinite full-sentence score.")
+        return float(score)

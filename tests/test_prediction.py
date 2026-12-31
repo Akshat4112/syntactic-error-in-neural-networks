@@ -10,7 +10,7 @@ def test_baseline_prediction_contract():
     assert majority.predict(["the dog"])[0].label == 0
     assert majority.predict(["the dog"])[0].score is None
     pos = Predictor(NearestNounBaseline(lambda s: [("dogs", "NNS")] if s == "dogs" else [],
-                                       "fixture-pos"), "nearest")
+                                        "fixture-pos"), "nearest")
     assert [row.label for row in pos.predict(["dogs", "unknown"])] == [1, None]
     assert majority.predict([]) == []
     with pytest.raises(TypeError):

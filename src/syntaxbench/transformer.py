@@ -170,13 +170,13 @@ def load_encoder(root, encoder):
     model = AutoModelForSequenceClassification.from_pretrained(
         str(root), local_files_only=True, trust_remote_code=False, use_safetensors=True)
     config = manifest["config"]
-    if (model.config.model_type != encoder or model.config.id2label != ID2LABEL or
-            model.config.label2id != LABEL2ID or model.config.num_labels != 2 or
-            config.get("parameter_count") != sum(p.numel() for p in model.parameters()) or
-            config.get("encoder") != encoder or
-            type(config.get("max_length")) is not int or config["max_length"] <= 0 or
-            manifest["preprocessing"] != {"tokenizer": "checkpoint-local", "padding": "dynamic",
-                                               "truncation": True}):
+    preprocessing = {"tokenizer": "checkpoint-local", "padding": "dynamic", "truncation": True}
+    if type(config.get("max_length")) is not int or config["max_length"] <= 0:
+        raise ValueError("Encoder maximum length mismatch.")
+    if any((model.config.model_type != encoder, model.config.id2label != ID2LABEL,
+            model.config.label2id != LABEL2ID, model.config.num_labels != 2,
+            config.get("parameter_count") != sum(p.numel() for p in model.parameters()),
+            config.get("encoder") != encoder, manifest["preprocessing"] != preprocessing)):
         raise ValueError("Encoder configuration or label mapping mismatch.")
     return EncoderClassifier(model, tokenizer, config["max_length"])
 

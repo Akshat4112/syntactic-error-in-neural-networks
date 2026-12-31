@@ -26,7 +26,7 @@ class CausalPreferenceScorer:
         path, provenance, source_args = _source(source, revision, allow_remote)
         tokenizer = AutoTokenizer.from_pretrained(path, trust_remote_code=False, **source_args)
         model = AutoModelForCausalLM.from_pretrained(path, trust_remote_code=False,
-                                                    use_safetensors=True, **source_args)
+                                                     use_safetensors=True, **source_args)
         if model.config.model_type != "gpt2":
             raise ValueError("Expected a GPT-2 causal checkpoint.")
         scorer = cls(model, tokenizer)

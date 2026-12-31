@@ -32,7 +32,7 @@ def local_encoder(path, encoder):
                                     special_tokens=["<s>", "<pad>", "</s>", "<unk>", "<mask>"])
         backend.save_model(str(path))
         tokenizer = RobertaTokenizerFast(vocab_file=str(path / "vocab.json"),
-                                          merges_file=str(path / "merges.txt"), model_max_length=8)
+                                         merges_file=str(path / "merges.txt"), model_max_length=8)
     else:
         (path / "vocab.txt").write_text(
             "[PAD]\n[UNK]\n[CLS]\n[SEP]\n[MASK]\nthe\ndog\ndogs\nvalidation\ntest\n")
@@ -43,8 +43,8 @@ def local_encoder(path, encoder):
                             num_attention_heads=2, intermediate_size=32, max_position_embeddings=32,
                             pad_token_id=tokenizer.pad_token_id), BertForSequenceClassification),
         "distilbert": (DistilBertConfig(vocab_size=vocab_size, dim=16, hidden_dim=32, n_layers=1,
-                                       n_heads=2, max_position_embeddings=32, pad_token_id=tokenizer.pad_token_id),
-                        DistilBertForSequenceClassification),
+                                        n_heads=2, max_position_embeddings=32, pad_token_id=tokenizer.pad_token_id),
+                       DistilBertForSequenceClassification),
         "roberta": (RobertaConfig(vocab_size=vocab_size, hidden_size=16, num_hidden_layers=1,
                                   num_attention_heads=2, intermediate_size=32, max_position_embeddings=32,
                                   pad_token_id=tokenizer.pad_token_id), RobertaForSequenceClassification),

@@ -25,6 +25,14 @@ on:
       - 'tests/test_benchmark.py'
       - 'tests/test_minimal_pairs.py'
       - 'tests/test_metrics_cohorts.py'
+      - 'src/syntaxbench/human_study.py'
+      - 'src/syntaxbench/human_analysis.py'
+      - 'src/syntaxbench/human_statistics.py'
+      - 'src/syntaxbench/human_report.py'
+      - 'src/syntaxbench/evaluation.py'
+      - 'tests/test_human_study.py'
+      - 'tests/test_human_statistics.py'
+      - 'tests/test_human_report.py'
       - 'tests/test_ml_split_runtime.py'
       - '.github/workflows/ml-split-smoke.yml'
   push:
@@ -52,6 +60,14 @@ on:
       - 'tests/test_benchmark.py'
       - 'tests/test_minimal_pairs.py'
       - 'tests/test_metrics_cohorts.py'
+      - 'src/syntaxbench/human_study.py'
+      - 'src/syntaxbench/human_analysis.py'
+      - 'src/syntaxbench/human_statistics.py'
+      - 'src/syntaxbench/human_report.py'
+      - 'src/syntaxbench/evaluation.py'
+      - 'tests/test_human_study.py'
+      - 'tests/test_human_statistics.py'
+      - 'tests/test_human_report.py'
       - 'tests/test_ml_split_runtime.py'
       - '.github/workflows/ml-split-smoke.yml'
 permissions:
@@ -78,4 +94,4 @@ jobs:
       - run: python -m pip install torch==2.3.1 --index-url https://download.pytorch.org/whl/cpu
       - run: python -m pip install '.[dev,ml]'
       - run: python -c "import tensorflow, transformers, gensim, datasets, evaluate, torch; assert not torch.cuda.is_available()"
-      - run: python -m pytest -v tests/test_ml_split_runtime.py tests/test_transformer_runtime.py tests/test_model_artifacts.py tests/test_prediction.py tests/test_experiment.py tests/test_benchmark.py tests/test_minimal_pairs.py tests/test_metrics_cohorts.py
+      - run: python -m pytest -v tests/test_ml_split_runtime.py tests/test_transformer_runtime.py tests/test_model_artifacts.py tests/test_prediction.py tests/test_experiment.py tests/test_benchmark.py tests/test_minimal_pairs.py tests/test_metrics_cohorts.py tests/test_human_study.py tests/test_human_statistics.py tests/test_human_report.py

@@ -31,3 +31,5 @@ The project README asserts MIT, but a root LICENSE request on main returned 404 
 ## BLiMP subject–verb agreement extension
 
 The [minimal-pair protocol](minimal-pairs.md) records the source's CC BY 4.0 notice, citation, pinned revision and file identities. No original BLiMP bytes have been fetched, evaluated or redistributed here. Explicit approved local data/model use remains required; no grant of rights for other corpora is implied.
+
+See the [blocked human data card and fictional analysis protocol](human-data-card.md). The legacy evaluator now fails closed before any file access. Historical tracked records are unchanged and publication/remediation remains unresolved.

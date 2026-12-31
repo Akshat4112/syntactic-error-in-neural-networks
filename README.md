@@ -59,8 +59,9 @@ python code/main.py train --model lstm --epochs 10
 # For an isolated synthetic fixture workspace only:
 syntaxbench --project-root /path/to/fixture train --model bert --source /path/to/trusted-local-checkpoint --epochs 10
 
-# Human behavioral evaluation requires unresolved study authorization (see dataset cards).
-# Do not run that legacy evaluator until rights and intended use are cleared.
+# Human behavioral evaluation remains blocked; run the fictional demo only:
+syntaxbench human-fixture --output runs/fictional-human-report
+# See docs/human-data-card.md; original data and publication rights remain unresolved.
 ```
 
 Run `python code/main.py --help` for full options.

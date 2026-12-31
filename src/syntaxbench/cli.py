@@ -44,7 +44,11 @@ def main(argv=None, project_root=None):
     bench.add_argument("--output", type=Path, required=True)
     bench.add_argument("--seed", type=int, default=7)
 
-    evl = subparsers.add_parser("evaluate", help="Evaluate a trained model against human data")
+    human = subparsers.add_parser("human-fixture", help="Run bounded fictional human–model analysis")
+    human.add_argument("--output", type=Path, required=True)
+    human.add_argument("--seed", type=int, default=7)
+
+    evl = subparsers.add_parser("evaluate", help="Legacy human-study evaluator (blocked pending authorization)")
     evl.add_argument("--model", choices=["lstm", "rnn", "bert"], required=True, help="Model to evaluate")
 
     args = parser.parse_args(argv)
@@ -116,15 +120,16 @@ def main(argv=None, project_root=None):
         except (OSError, ValueError) as exc:
             parser.error(str(exc))
 
+    elif args.command == "human-fixture":
+        from .human_report import run_human_fixture
+        try:
+            print(run_human_fixture(args.output, seed=args.seed))
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+
     elif args.command == "evaluate":
-        from .evaluation import evaluation
-        eval_obj = evaluation(project_root=args.project_root)
-        if args.model == "lstm":
-            eval_obj.evaluate_lstm()
-        elif args.model == "rnn":
-            eval_obj.evaluate_rnn()
-        elif args.model == "bert":
-            eval_obj.evaluate_bert()
+        from .human_study import HUMAN_BLOCK
+        parser.error(HUMAN_BLOCK)
 
 
 if __name__ == "__main__":

@@ -1,2 +1,3 @@
 # Compatibility entry point for the active research CLI. See docs/dependencies.md.
+-c requirements/maintenance-constraints.txt
 .[ml]

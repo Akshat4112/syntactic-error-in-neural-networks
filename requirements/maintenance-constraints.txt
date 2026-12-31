@@ -1,0 +1,10 @@
+# Maintained dependency subset resolved by exact main a5bdb993ee7d
+# in the 2026-12-31 CPU, demo and notebook CI profiles.
+# This is NOT a complete environment lock or security attestation.
+aiohttp==3.14.5
+pyarrow==16.1.0
+Werkzeug==3.1.9
+urllib3==2.8.1
+Pillow==12.3.0 ; python_version == '3.10'
+Pillow==13.0.0 ; python_version == '3.11'
+mpmath==1.3.0

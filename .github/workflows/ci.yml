@@ -30,9 +30,10 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade --no-cache-dir pip
-          python -m pip install --no-cache-dir torch==2.3.1 --index-url https://download.pytorch.org/whl/cpu
-          python -m pip install --no-cache-dir ".[dev,ml]"
+          python -m pip install -c requirements/maintenance-constraints.txt --no-cache-dir torch==2.3.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -c requirements/maintenance-constraints.txt --no-cache-dir ".[dev,ml]"
           python -m pip check
+          python scripts/verify_maintenance_dependencies.py ml
 
       - name: Smoke test active imports and CLI
         run: |

@@ -96,3 +96,36 @@ def test_fixture_scope_blocks_large_real_like_partitions(fixture_splits):
     raw.write_text("VBZ\tthe dog\n" * 257)
     with pytest.raises(ValueError, match="Fixture partition"):
         read_partition(fixture_splits, "train", fixture_scope=True)
+
+
+def test_streamed_heldout_and_bounded_predictions(fixture_splits):
+    from syntaxbench.artifacts import digest
+    from syntaxbench.experiment import score_batches, score_primary_stream
+    from syntaxbench.experiment_data import PartitionStream
+
+    class RecordingClassifier:
+        def __init__(self):
+            self.sizes = []
+
+        def predict(self, batch):
+            self.sizes.append(len(batch))
+            return [0] * len(batch)
+
+    model = RecordingClassifier()
+    metrics, receipt = score_primary_stream(model, fixture_splits, "test", True, batch_size=1)
+    assert metrics == {"count": 2, "accuracy": .5}
+    assert receipt["sha256"] == digest(fixture_splits / "data/rnn_agr_simple/numpred.test")
+    assert model.sizes == [1, 1]
+    result = score_batches(model, ((i % 2, "invented text") for i in range(37)), batch_size=3)
+    assert result == {"count": 37, "accuracy": 19 / 37}
+    assert max(model.sizes) == 3
+    stream = PartitionStream(fixture_splits, "test", True)
+    iterator = iter(stream)
+    next(iterator)
+    assert stream.receipt is None
+    list(iterator)
+    assert stream.receipt == receipt
+    with pytest.raises(ValueError, match="reused"):
+        list(stream)
+    with pytest.raises(ValueError, match="bounded"):
+        score_batches(model, [(0, "invented")], batch_size=4097)

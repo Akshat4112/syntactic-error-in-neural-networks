@@ -9,7 +9,8 @@ import tarfile
 
 from .artifacts import MANIFEST, digest, validate_manifest
 from .baselines import MajorityBaseline, NearestNounBaseline
-from .cohorts import evaluate_cohort
+from .benchmark_resume import CohortJournal, runtime_metadata
+from .cohorts import DISTANCE_BINS, LENGTH_BINS, evaluate_cohort
 from .experiment import _source_fingerprint
 from .experiment_data import FIXTURE_MAX_BYTES, FIXTURE_MAX_ROWS, read_partition
 from .prediction import Predictor
@@ -119,9 +120,9 @@ def _write_report(root, payload):
     for model in payload["models"]:
         for split, result in model["splits"].items():
             rows.append(_flatten(model, split, "overall", "", result["overall"], result["status"]))
-            for group in ("length", "distance"):
-                rows.extend(_flatten(model, split, group, key, metric, result["status"])
-                            for key, metric in result[group].items())
+            for group, bins in (("length", LENGTH_BINS), ("distance", DISTANCE_BINS)):
+                rows.extend(_flatten(model, split, group, key, result[group][key], result["status"])
+                            for key in bins)
     table = root / "metrics.csv"
     with table.open("w", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
@@ -133,8 +134,48 @@ def _write_report(root, payload):
     return root
 
 
+def _split_hash(project_root, split, fixture):
+    path = CohortStream(project_root, split, fixture).path
+    if fixture and split.startswith("test.") and not path.exists() and not path.is_symlink():
+        return None
+    if path.is_symlink() or not path.is_file():
+        raise FileNotFoundError("Required journal source partition missing or nonregular.")
+    if fixture and path.stat().st_size > FIXTURE_MAX_BYTES:
+        raise ValueError("Fixture partition exceeds byte bound.")
+    return digest(path)
+
+
+def _journal(project_root, specs, output_dir, resume_dir, scope, train_receipt, batch_size, expected_hashes, source):
+    output, journal_root = Path(output_dir).resolve(), Path(resume_dir).resolve()
+    if any((output == journal_root, output in journal_root.parents, journal_root in output.parents)):
+        raise ValueError("Journal directory and final output must be separate.")
+    dataset_root = (Path(project_root) / "data").resolve()
+    if journal_root == dataset_root or dataset_root in journal_root.parents:
+        raise ValueError("Keep journal receipts outside the dataset directory.")
+    models = []
+    for spec in specs:
+        provenance = _safe_provenance(spec)
+        if spec.kind == "nearest-noun":
+            if not provenance.get("tagger_asset_sha256") or not provenance.get("tagger_id"):
+                raise ValueError("Resumable tagger requires bound identity and asset digest.")
+        elif not (spec.kind == "majority" and spec.predictor.model_id == "majority"):
+            if not provenance.get("checkpoint_sha256"):
+                raise ValueError("Resumable model requires exact checkpoint digest.")
+        models.append({"kind": spec.kind, "seed": spec.seed, "model_id": spec.predictor.model_id,
+                       "provenance": provenance})
+    hashes = (dict(expected_hashes) if expected_hashes is not None else
+              {split: _split_hash(project_root, split, scope == "fictional-fixture") for split in BENCHMARK_SPLITS})
+    plan = {"schema_version": 1, "data_scope": scope, "source_sha256": source, "runtime": runtime_metadata(),
+            "batch_size": batch_size, "training_receipt": train_receipt, "split_hashes": hashes, "models": models}
+    return CohortJournal(resume_dir, plan), hashes
+
+
 def _run(project_root, specs, output_dir, data_scope, train_receipt, *, batch_size=128,
-         expected_validation_receipt=None, expected_hashes=None):
+         expected_validation_receipt=None, expected_hashes=None, resume_dir=None):
+    if Path(output_dir).exists() or Path(output_dir).is_symlink():
+        raise ValueError("Final benchmark output must be new.")
+    if type(batch_size) is not int or not 1 <= batch_size <= 4096:
+        raise ValueError("Expected bounded positive inference batch size.")
     if not specs:
         raise ValueError("At least one comparison model is required.")
     identifiers = set()
@@ -145,6 +186,11 @@ def _run(project_root, specs, output_dir, data_scope, train_receipt, *, batch_si
             raise ValueError("Duplicate comparison model ID.")
         identifiers.add(spec.predictor.model_id)
     fixture = data_scope == "fictional-fixture"
+    source = _source_fingerprint()
+    journal, journal_hashes = None, None
+    if resume_dir is not None:
+        journal, journal_hashes = _journal(project_root, specs, output_dir, resume_dir, data_scope,
+                                           train_receipt, batch_size, expected_hashes, source)
     split_receipts = {}
     models = []
     for spec in specs:
@@ -152,7 +198,15 @@ def _run(project_root, specs, output_dir, data_scope, train_receipt, *, batch_si
                  "provenance": _safe_provenance(spec), "splits": {}}
         for split in BENCHMARK_SPLITS:
             stream = CohortStream(project_root, split, fixture)
-            if fixture and split.startswith("test.") and not stream.path.exists() and not stream.path.is_symlink():
+            cached = None
+            if journal is not None:
+                current_hash = _split_hash(project_root, split, fixture)
+                if current_hash != journal_hashes[split]:
+                    raise ValueError("Current split differs from resume plan.")
+                cached = journal.get(spec.predictor.model_id, split, current_hash)
+            if cached is not None:
+                result, receipt = cached
+            elif fixture and split.startswith("test.") and not stream.path.exists() and not stream.path.is_symlink():
                 result = evaluate_cohort(spec.predictor, (), batch_size)
                 result["status"] = "missing"
                 receipt = {"count": 0, "sha256": None, "status": "missing"}
@@ -171,12 +225,17 @@ def _run(project_root, specs, output_dir, data_scope, train_receipt, *, batch_si
             if split == "validation" and expected_validation_receipt is not None:
                 if {key: receipt[key] for key in ("count", "sha256")} != expected_validation_receipt:
                     raise ValueError("Validation differs from checkpoint training receipt.")
+            if journal is not None:
+                if receipt["sha256"] != journal_hashes[split]:
+                    raise ValueError("Consumed split differs from resume plan.")
+                if cached is None:
+                    journal.put(spec.predictor.model_id, split, result, receipt)
             split_receipts[split] = receipt
             model["splits"][split] = result
         models.append(model)
     payload = {
         "schema_version": 1, "data_scope": data_scope, "models": models,
-        "benchmark_source_sha256": _source_fingerprint(), "batch_size": batch_size,
+        "benchmark_source_sha256": source, "batch_size": batch_size,
         "training_receipt": train_receipt, "split_receipts": split_receipts,
         "primary_heldout": "test", "attractor_policy": "0–5 are separate, potentially overlapping cohorts; never pool",
         "model_selection": "supplied frozen checkpoint; no test-driven tuning in this runner",
@@ -186,13 +245,13 @@ def _run(project_root, specs, output_dir, data_scope, train_receipt, *, batch_si
     return _write_report(output_dir, payload)
 
 
-def run_fixture_comparison(project_root, specs, output_dir, *, batch_size=128):
+def run_fixture_comparison(project_root, specs, output_dir, *, batch_size=128, resume_dir=None):
     """Bounded fictional fixture only; caller-supplied models must be trained on fixture data."""
     train, receipt = read_partition(project_root, "train", fixture_scope=True)
     majority = ModelSpec("majority", None, Predictor(MajorityBaseline.fit(train), "majority"),
                          {"training_scope": "fictional-fixture"})
     return _run(project_root, [majority, *specs], output_dir, "fictional-fixture",
-                receipt, batch_size=batch_size)
+                receipt, batch_size=batch_size, resume_dir=resume_dir)
 
 
 @dataclass(frozen=True)
@@ -325,7 +384,7 @@ def _archival_split_hashes(project_root):
 
 def run_official_comparison(project_root, requests, seeds, output_dir, *, tagger, tagger_id,
                             tagger_asset, confirm_authorized_data=False, confirm_authorized_models=False,
-                            batch_size=128):
+                            batch_size=128, resume_dir=None):
     """Evaluate frozen local checkpoints only after explicit rights and provenance gates.
 
     Caller is responsible for a genuinely independent tagger, not a gold-derived
@@ -365,4 +424,5 @@ def run_official_comparison(project_root, requests, seeds, output_dir, *, tagger
     specs.extend(_load_official_request(request, train_receipt, validation_receipt)
                  for request in sorted(requests, key=lambda item: (item.kind, item.seed)))
     return _run(project_root, specs, output_dir, "verified-official-splits", train_receipt,
-                batch_size=batch_size, expected_validation_receipt=validation_receipt, expected_hashes=expected_hashes)
+                batch_size=batch_size, expected_validation_receipt=validation_receipt, expected_hashes=expected_hashes,
+                resume_dir=resume_dir)

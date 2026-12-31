@@ -149,3 +149,62 @@ def test_official_rights_provenance_and_seed_gate(fictional_splits, monkeypatch)
         _matching_training({"seed": 7, "data_scope": "official-splits",
                             "splits": {"train": val, "validation": train}}, 7, train, val, "splits")
     assert not (root / "forbidden").exists()
+
+
+def test_completed_cohort_receipts_resume_exact_fixture(fictional_splits):
+    pytest.importorskip("sklearn")
+    from syntaxbench.artifacts import load_classifier_bundle, save_classifier_bundle
+    from syntaxbench.experiment_data import read_partition
+    from syntaxbench.logistic import LogisticBaseline
+
+    root = fictional_splits
+    rows, _ = read_partition(root, "train", fixture_scope=True)
+    bundle = root / "trusted-fixture"
+    manifest = save_classifier_bundle(LogisticBaseline.fit(rows, seed=7), bundle, "logistic", {"data_scope": "fixture"})
+    model = load_classifier_bundle(bundle, "logistic")
+    provenance = {"training_scope": "fictional-fixture", "checkpoint_sha256": digest(manifest)}
+
+    class TrackingPredictor(Predictor):
+        def __init__(self, fail_at=None):
+            super().__init__(model, "logistic-fixture")
+            self.calls = 0
+            self.fail_at = fail_at
+
+        def predict(self, preambles):
+            self.calls += 1
+            if self.calls == self.fail_at:
+                raise RuntimeError("Simulated interruption during a cohort")
+            return super().predict(preambles)
+
+    journal = root / "aggregate-journal"
+    interrupted = TrackingPredictor(fail_at=2)
+    with pytest.raises(RuntimeError, match="interruption"):
+        run_fixture_comparison(root, [ModelSpec("logistic", 7, interrupted, provenance)], root / "interrupted",
+                               resume_dir=journal)
+    assert not (root / "interrupted").exists()
+    # Majority all eight cohorts and logistic validation were committed, not the failed test cohort.
+    assert len(list(journal.glob("*.json"))) == 10
+    resumed = TrackingPredictor()
+    run_fixture_comparison(root, [ModelSpec("logistic", 7, resumed, provenance)], root / "resumed", resume_dir=journal)
+    fresh = TrackingPredictor()
+    run_fixture_comparison(root, [ModelSpec("logistic", 7, fresh, provenance)], root / "fresh")
+    assert resumed.calls + 1 == fresh.calls
+    for name in ("benchmark.json", "metrics.csv", "receipt.json"):
+        assert (root / "resumed" / name).read_bytes() == (root / "fresh" / name).read_bytes()
+    with pytest.raises(ValueError, match="plan"):
+        run_fixture_comparison(root, [ModelSpec("logistic", 7, fresh, provenance)], root / "different-batch",
+                               resume_dir=journal, batch_size=64)
+    with pytest.raises(ValueError, match="checkpoint"):
+        run_fixture_comparison(root, [ModelSpec("logistic", 7, fresh, {"training_scope": "fictional-fixture"})],
+                               root / "unbound", resume_dir=root / "unbound-journal")
+    path = next(path for path in journal.glob("*.json") if path.name != "plan.json")
+    envelope = json.loads(path.read_text())
+    envelope["payload"]["result"]["overall"]["total"] += 1
+    path.write_text(json.dumps(envelope))
+    with pytest.raises(ValueError, match="checksum"):
+        run_fixture_comparison(root, [ModelSpec("logistic", 7, fresh, provenance)], root / "tampered",
+                               resume_dir=journal)
+    (root / "data/rnn_agr_simple/numpred.test").write_text("VBZ\tinvented different test\n")
+    with pytest.raises(ValueError, match="plan"):
+        run_fixture_comparison(root, [ModelSpec("logistic", 7, fresh, provenance)], root / "changed-data",
+                               resume_dir=journal)

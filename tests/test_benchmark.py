@@ -29,6 +29,7 @@ def _check_report(root, expected_models):
     payload = json.loads((root / "benchmark.json").read_text())
     receipt = json.loads((root / "receipt.json").read_text())
     assert payload["data_scope"] == "fictional-fixture"
+    assert len(payload["benchmark_source_sha256"]) == 64
     assert {row["kind"] for row in payload["models"]} == expected_models
     assert receipt["benchmark_sha256"] == digest(root / "benchmark.json")
     assert receipt["metrics_sha256"] == digest(root / "metrics.csv")
@@ -45,6 +46,11 @@ def _check_report(root, expected_models):
                         if all((row["model_id"] == model["model_id"], row["split"] == split,
                                 row["group"] == "overall"))]
             assert len(selected) == 1 and int(selected[0]["total"]) == overall["total"]
+            assert selected[0]["split_status"] == result["status"]
+            if overall["accuracy_wilson_95"] is None:
+                assert selected[0]["accuracy_wilson_95_lower"] == ""
+            else:
+                assert float(selected[0]["accuracy_wilson_95_lower"]) == overall["accuracy_wilson_95"][0]
             assert sum(metric["total"] for metric in result["length"].values()) == overall["total"]
             assert sum(metric["total"] for metric in result["distance"].values()) == overall["total"]
             assert result["distance"]["unknown"]["total"] == overall["total"]

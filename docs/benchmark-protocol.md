@@ -61,7 +61,9 @@ fixture API also accepts local frozen classifiers and an independent synthetic
 tagger. The output is a new directory containing aggregate-only
 `benchmark.json`, `metrics.csv` and checksum-bound `receipt.json`.
 Both primary partitions, each attractor cohort, and all length and distance
-groups have metrics in CSV and JSON; per-class/calibration details are in JSON.
+groups have metrics in CSV and JSON, including split status and row-level Wilson bounds;
+per-class/calibration details are in JSON. The report records the installed package
+source fingerprint and inference batch size.
 No raw examples, labels by individual case, or model weights are written.
 
 The hosted test constructs tiny real RNN, Keras LSTM and BERT models from

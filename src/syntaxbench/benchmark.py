@@ -10,6 +10,7 @@ import tarfile
 from .artifacts import MANIFEST, digest, validate_manifest
 from .baselines import MajorityBaseline, NearestNounBaseline
 from .cohorts import evaluate_cohort
+from .experiment import _source_fingerprint
 from .experiment_data import FIXTURE_MAX_BYTES, FIXTURE_MAX_ROWS, read_partition
 from .prediction import Predictor
 from .validation import SPLITS, parse_record
@@ -90,16 +91,20 @@ def _safe_provenance(spec):
     return spec.provenance.copy()
 
 
-def _flatten(model, split, group, name, metrics):
+def _flatten(model, split, group, name, metrics, status):
     matrix = metrics["confusion"]["counts"]
+    accuracy_interval = metrics["accuracy_wilson_95"] or (None, None)
+    error_interval = metrics["error_wilson_95"] or (None, None)
     return {
         "model_id": model["model_id"], "kind": model["kind"], "seed": model["seed"],
-        "split": split, "group": group, "bin": name,
+        "split": split, "split_status": status, "group": group, "bin": name,
         **{key: metrics[key] for key in ("total", "answered", "abstained", "correct", "accuracy",
                                          "answered_accuracy", "coverage", "error_rate", "macro_f1",
                                          "balanced_accuracy")},
         "true_0_pred_0": matrix[0][0], "true_0_pred_1": matrix[0][1], "true_0_abstained": matrix[0][2],
         "true_1_pred_0": matrix[1][0], "true_1_pred_1": matrix[1][1], "true_1_abstained": matrix[1][2],
+        "accuracy_wilson_95_lower": accuracy_interval[0], "accuracy_wilson_95_upper": accuracy_interval[1],
+        "error_wilson_95_lower": error_interval[0], "error_wilson_95_upper": error_interval[1],
         "calibration_count": metrics["calibration"]["count"],
         "ece": metrics["calibration"]["ece"], "binary_brier": metrics["calibration"]["binary_brier"],
     }
@@ -113,9 +118,9 @@ def _write_report(root, payload):
     rows = []
     for model in payload["models"]:
         for split, result in model["splits"].items():
-            rows.append(_flatten(model, split, "overall", "", result["overall"]))
+            rows.append(_flatten(model, split, "overall", "", result["overall"], result["status"]))
             for group in ("length", "distance"):
-                rows.extend(_flatten(model, split, group, key, metric)
+                rows.extend(_flatten(model, split, group, key, metric, result["status"])
                             for key, metric in result[group].items())
     table = root / "metrics.csv"
     with table.open("w", newline="", encoding="utf-8") as stream:
@@ -171,6 +176,7 @@ def _run(project_root, specs, output_dir, data_scope, train_receipt, *, batch_si
         models.append(model)
     payload = {
         "schema_version": 1, "data_scope": data_scope, "models": models,
+        "benchmark_source_sha256": _source_fingerprint(), "batch_size": batch_size,
         "training_receipt": train_receipt, "split_receipts": split_receipts,
         "primary_heldout": "test", "attractor_policy": "0–5 are separate, potentially overlapping cohorts; never pool",
         "model_selection": "supplied frozen checkpoint; no test-driven tuning in this runner",

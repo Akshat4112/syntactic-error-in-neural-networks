@@ -14,6 +14,8 @@ from keras.initializers import Constant
 from keras.layers import Dense, Embedding, LSTM, Dropout
 from keras.models import Sequential
 from .dataset import fit_training_texts
+from .artifacts import write_manifest
+from .lstm import LSTM_FILES, LSTM_PREPROCESSING
 from transformers import TrainingArguments, AutoModelForSequenceClassification, Trainer, AutoTokenizer
 
 try:
@@ -91,6 +93,12 @@ class training_model:
         model.save(str(self.project_root / "models" / "LSTM_model.keras"))
         (self.project_root / "models" / "LSTM_tokenizer.json").write_text(
             self.tokenizer.to_json(), encoding="utf-8")
+        write_manifest(self.project_root / "models", "lstm", LSTM_FILES,
+                       {"max_length": self.max_len, "vocab_size": self.vocab_size,
+                        "embedding_dim": self.embedding_dim, "parameter_count": model.count_params(),
+                        "architecture": "embedding-lstm128-dense64-dense64-softmax2",
+                        "epochs": num_epochs,
+                        "optimizer": "RMSprop", "learning_rate": 1e-3}, LSTM_PREPROCESSING)
 
         # Plot training & validation accuracy and loss curves
         plt.figure()

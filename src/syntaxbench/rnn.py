@@ -8,7 +8,8 @@ import numpy as np
 from syntaxbench.supervised import texts, tokens, training_examples
 
 
-def _network(vocab_size, embedding_dim, hidden_dim):
+def _network(vocab_size, embedding_dim, hidden_dim, architecture):
+    import torch
     from torch import nn
     from torch.nn.utils.rnn import pack_padded_sequence
 
@@ -16,14 +17,25 @@ def _network(vocab_size, embedding_dim, hidden_dim):
         def __init__(self):
             super().__init__()
             self.embedding = nn.Embedding(vocab_size, embedding_dim, padding_idx=0)
-            self.recurrent = nn.RNN(embedding_dim, hidden_dim, batch_first=True)
-            self.output = nn.Linear(hidden_dim, 2)
+            if architecture == "rnn":
+                self.recurrent = nn.RNN(embedding_dim, hidden_dim, batch_first=True)
+            elif architecture == "gru":
+                self.recurrent = nn.GRU(embedding_dim, hidden_dim, batch_first=True)
+            elif architecture == "bilstm":
+                self.recurrent = nn.LSTM(embedding_dim, hidden_dim, batch_first=True,
+                                         bidirectional=True)
+            else:
+                raise ValueError("Unsupported recurrent architecture.")
+            self.output = nn.Linear(hidden_dim * (2 if architecture == "bilstm" else 1), 2)
 
         def forward(self, encoded, lengths):
             packed = pack_padded_sequence(
                 self.embedding(encoded), lengths.cpu(), batch_first=True, enforce_sorted=False
             )
             _, hidden = self.recurrent(packed)
+            if architecture == "bilstm":
+                hidden, _ = hidden
+                return self.output(torch.cat((hidden[-2], hidden[-1]), dim=1))
             return self.output(hidden[-1])
 
     return Network()
@@ -31,6 +43,9 @@ def _network(vocab_size, embedding_dim, hidden_dim):
 
 class VanillaRNNClassifier:
     """A single-layer tanh RNN with explicit PAD=0 and OOV=1."""
+
+    architecture = "rnn"
+    checkpoint_format = "syntaxbench-rnn-v1"
 
     def __init__(self, vocabulary, embedding_dim, hidden_dim, max_length):
         if any(type(n) is not int or n <= 0 for n in (embedding_dim, hidden_dim, max_length)):
@@ -43,7 +58,11 @@ class VanillaRNNClassifier:
         self.embedding_dim = embedding_dim
         self.hidden_dim = hidden_dim
         self.max_length = max_length
-        self.model = _network(len(vocabulary) + 2, embedding_dim, hidden_dim)
+        self.model = _network(len(vocabulary) + 2, embedding_dim, hidden_dim, self.architecture)
+
+    @property
+    def parameter_count(self):
+        return sum(parameter.numel() for parameter in self.model.parameters())
 
     def _encode(self, text):
         return [self.vocabulary.get(token, 1) for token in tokens(text)[-self.max_length:]]
@@ -111,7 +130,7 @@ class VanillaRNNClassifier:
 
     def save(self, path):
         payload = {
-            "format": "syntaxbench-rnn-v1",
+            "format": self.checkpoint_format,
             "vocabulary": self.vocabulary,
             "embedding_dim": self.embedding_dim,
             "hidden_dim": self.hidden_dim,
@@ -126,8 +145,8 @@ class VanillaRNNClassifier:
         import torch
 
         payload = json.loads(Path(path).read_text(encoding="utf-8"))
-        if payload.get("format") != "syntaxbench-rnn-v1":
-            raise ValueError("Unsupported RNN checkpoint format.")
+        if payload.get("format") != cls.checkpoint_format:
+            raise ValueError("Unsupported recurrent checkpoint format.")
         with torch.random.fork_rng(devices=[]):
             classifier = cls(payload["vocabulary"], payload["embedding_dim"],
                              payload["hidden_dim"], payload["max_length"])
@@ -143,3 +162,17 @@ class VanillaRNNClassifier:
         classifier.model.load_state_dict(restored, strict=True)
         classifier.model.eval()
         return classifier
+
+
+class GRUClassifier(VanillaRNNClassifier):
+    """Single-layer GRU under the same tokenization and training protocol."""
+
+    architecture = "gru"
+    checkpoint_format = "syntaxbench-gru-v1"
+
+
+class BiLSTMClassifier(VanillaRNNClassifier):
+    """Single-layer bidirectional LSTM with both final directional states."""
+
+    architecture = "bilstm"
+    checkpoint_format = "syntaxbench-bilstm-v1"

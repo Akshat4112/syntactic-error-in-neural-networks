@@ -77,34 +77,43 @@ class VanillaRNNClassifier:
 
     @classmethod
     def fit(cls, train_records, seed=0, epochs=5, batch_size=64, learning_rate=0.01,
-            embedding_dim=32, hidden_dim=32, max_length=128):
+            embedding_dim=32, hidden_dim=32, max_length=128, device="cpu", epoch_callback=None):
         import torch
 
         if any(type(n) is not int or n <= 0 for n in (epochs, batch_size)):
             raise ValueError("Epochs and batch size must be positive integers.")
         if not np.isfinite(learning_rate) or learning_rate <= 0:
             raise ValueError("Learning rate must be finite and positive.")
+        if device not in {"cpu", "cuda"} or (device == "cuda" and not torch.cuda.is_available()):
+            raise ValueError("Requested training device is not available.")
+        if epoch_callback is not None and not callable(epoch_callback):
+            raise ValueError("Epoch callback must be callable.")
         preambles, labels = training_examples(train_records)
         counts = Counter(token for text in preambles for token in tokens(text))
         ordered = sorted(counts, key=lambda token: (-counts[token], token))
         vocabulary = {token: index + 2 for index, token in enumerate(ordered)}
-        with torch.random.fork_rng(devices=[]):
-            torch.manual_seed(seed)
+        with torch.random.fork_rng(devices=[torch.cuda.current_device()] if device == "cuda" else []):
+            torch.random.default_generator.manual_seed(seed)
+            if device == "cuda":
+                torch.cuda.manual_seed(seed)
             classifier = cls(vocabulary, embedding_dim, hidden_dim, max_length)
-            classifier.model.train()
+            classifier.model.to(device)
             optimizer = torch.optim.Adam(classifier.model.parameters(), lr=learning_rate)
             generator = torch.Generator().manual_seed(seed)
-            for _ in range(epochs):
+            for epoch in range(1, epochs + 1):
+                classifier.model.train()
                 order = torch.randperm(len(labels), generator=generator).tolist()
                 for start in range(0, len(order), batch_size):
                     indices = order[start:start + batch_size]
                     encoded, lengths = classifier._batch([preambles[i] for i in indices])
-                    target = torch.tensor([labels[i] for i in indices], dtype=torch.long)
+                    target = torch.tensor([labels[i] for i in indices], dtype=torch.long, device=device)
                     optimizer.zero_grad()
-                    logits = classifier.model(encoded, lengths)
+                    logits = classifier.model(encoded.to(device), lengths)
                     loss = torch.nn.functional.cross_entropy(logits, target)
                     loss.backward()
                     optimizer.step()
+                if epoch_callback is not None:
+                    epoch_callback(classifier, epoch)
         classifier.model.eval()
         return classifier
 
@@ -121,8 +130,9 @@ class VanillaRNNClassifier:
         with torch.no_grad():
             for start in range(0, len(batch), batch_size):
                 encoded, lengths = self._batch(batch[start:start + batch_size])
-                logits = self.model(encoded, lengths)
-                outputs.append(torch.softmax(logits, dim=1).numpy())
+                device = next(self.model.parameters()).device
+                logits = self.model(encoded.to(device), lengths)
+                outputs.append(torch.softmax(logits, dim=1).cpu().numpy())
         return np.concatenate(outputs, axis=0)
 
     def predict(self, preambles):

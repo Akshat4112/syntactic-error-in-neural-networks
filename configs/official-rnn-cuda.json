@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "model": "rnn",
+  "seed": 7,
+  "epochs": 10,
+  "batch_size": 128,
+  "embedding_dim": 64,
+  "hidden_dim": 64,
+  "max_length": 128,
+  "device": "cuda",
+  "data_scope": "official-splits"
+}

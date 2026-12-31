@@ -33,6 +33,13 @@ def main(argv=None, project_root=None):
     train.add_argument("--confirm-authorized-data", action="store_true")
     train.add_argument("--device", choices=["cpu", "auto"], default="cpu")
 
+    exp = subparsers.add_parser("experiment", help="Run a validated local supervised model profile")
+    exp.add_argument("--config", type=Path, required=True)
+    exp.add_argument("--runs", type=Path, default=Path("runs"))
+    exp.add_argument("--set", dest="overrides", action="append", default=[], metavar="KEY=JSON")
+    exp.add_argument("--commit", help="Declared full Git commit for the executed source")
+    exp.add_argument("--confirm-authorized-data", action="store_true")
+
     evl = subparsers.add_parser("evaluate", help="Evaluate a trained model against human data")
     evl.add_argument("--model", choices=["lstm", "rnn", "bert"], required=True, help="Model to evaluate")
 
@@ -79,6 +86,17 @@ def main(argv=None, project_root=None):
                                     confirm_authorized_data=args.confirm_authorized_data))
             except (OSError, ValueError) as exc:
                 parser.error(str(exc))
+
+    elif args.command == "experiment":
+        from .config import ExperimentConfig
+        from .experiment import run_experiment
+        try:
+            config = ExperimentConfig.load(args.config, args.overrides)
+            runs = args.runs if args.runs.is_absolute() else args.project_root / args.runs
+            print(run_experiment(args.project_root, config, runs, declared_commit=args.commit,
+                                 confirm_authorized_data=args.confirm_authorized_data))
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
 
     elif args.command == "evaluate":
         from .evaluation import evaluation

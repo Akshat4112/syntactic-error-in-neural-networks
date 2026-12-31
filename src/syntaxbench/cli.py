@@ -58,6 +58,11 @@ def main(argv=None, project_root=None):
     human.add_argument("--output", type=Path, required=True)
     human.add_argument("--seed", type=int, default=7)
 
+    demo = subparsers.add_parser("demo", help="Launch a private loopback-only fictional checkpoint playground")
+    demo.add_argument("--port", type=int, default=7860)
+    demo.add_argument("--checkpoint", action="append", nargs=3, metavar=("KIND", "MANIFEST_SHA256", "DIRECTORY"), default=[])
+    demo.add_argument("--allow-local-fixture-checkpoints", action="store_true")
+
     evl = subparsers.add_parser("evaluate", help="Legacy human-study evaluator (blocked pending authorization)")
     evl.add_argument("--model", choices=["lstm", "rnn", "bert"], required=True, help="Model to evaluate")
 
@@ -149,6 +154,18 @@ def main(argv=None, project_root=None):
         from .human_report import run_human_fixture
         try:
             print(run_human_fixture(args.output, seed=args.seed))
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+
+    elif args.command == "demo":
+        from .demo import run_demo
+        if not 1024 <= args.port <= 65535:
+            parser.error("Use a port between 1024 and 65535.")
+        try:
+            run_demo(args.project_root, args.checkpoint, allow_local_fixture_checkpoints=args.allow_local_fixture_checkpoints,
+                     port=args.port)
+        except ImportError:
+            parser.error("Install the isolated demo dependencies in a dedicated environment (.[demo]).")
         except (OSError, ValueError) as exc:
             parser.error(str(exc))
 

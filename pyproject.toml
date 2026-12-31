@@ -30,6 +30,8 @@ ml = [
     "accelerate==0.29.3",
     "tqdm==4.66.5",
 ]
+# Isolated demo environment: do not combine with ml (incompatible hub requirements).
+demo = ["gradio==6.34.0", "scikit-learn==1.4.2"]
 # Historical standalone archive only; not needed by the active CLI.
 archive = ["simpletransformers==0.64.3"]
 

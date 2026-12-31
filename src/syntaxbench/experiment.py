@@ -19,7 +19,7 @@ from .checkpoint import CheckpointManager, restore
 from .config import ExperimentConfig
 from .logistic import LogisticBaseline
 from .rnn import BiLSTMClassifier, GRUClassifier, VanillaRNNClassifier
-from .validation import SPLITS, parse_record
+from .experiment_data import read_partition
 
 
 @contextmanager
@@ -79,19 +79,6 @@ def _write(path, payload):
     temporary.replace(target)
 
 
-def _partition(project_root, split):
-    path = Path(project_root) / "data/rnn_agr_simple" / SPLITS[split]
-    checksum = hashlib.sha256()
-    records = []
-    with path.open("rb") as stream:
-        for raw in stream:
-            checksum.update(raw)
-            records.append(parse_record(raw.decode("utf-8")))
-    if not records:
-        raise ValueError(f"Empty split: {split}")
-    return records, {"count": len(records), "sha256": checksum.hexdigest()}
-
-
 def _accuracy(model, records):
     labels, preambles = zip(*records)
     prediction = model.predict(preambles)
@@ -127,7 +114,7 @@ def run_experiment(project_root, config, runs_root, *, declared_commit=None, con
             from .fetch import fetch_dataset
             fetch_dataset(project_root, offline=True)
         for split in ("train", "validation"):
-            records, receipt = _partition(project_root, split)
+            records, receipt = read_partition(project_root, split, config.data_scope == "fixture")
             report["split_receipts"][split] = receipt
             if split == "train":
                 train = records
@@ -152,7 +139,7 @@ def run_experiment(project_root, config, runs_root, *, declared_commit=None, con
                         embedding_dim=config.embedding_dim, hidden_dim=config.hidden_dim,
                         max_length=config.max_length, device=config.device, epoch_callback=finish_epoch)
         best, receipt = restore(root / "checkpoints", "best", config.model)
-        test, test_receipt = _partition(project_root, "test")
+        test, test_receipt = read_partition(project_root, "test", config.data_scope == "fixture")
         report["split_receipts"]["test"] = test_receipt
         report["metrics"] = {"validation": {"count": len(validation), "accuracy": receipt["validation_accuracy"]},
                              "test": {"count": len(test), "accuracy": _accuracy(best, test)}}

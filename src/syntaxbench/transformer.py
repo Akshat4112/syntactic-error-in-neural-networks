@@ -10,9 +10,8 @@ from pathlib import Path
 import numpy as np
 
 from .artifacts import digest, validate_manifest, write_manifest
-from .dataset import load_split, PRIMARY_SPLITS
+from .experiment_data import read_partition
 from .supervised import texts, training_examples
-from .validation import SPLITS
 
 ENCODERS = {"bert", "distilbert", "roberta"}
 ID2LABEL = {0: "singular", 1: "plural"}
@@ -26,8 +25,9 @@ def _source(source, revision, allow_remote):
             raise ValueError("A local source does not accept a remote revision.")
         if path.is_symlink():
             raise ValueError("Provide a direct local checkpoint directory.")
-        files = {p.name: digest(p) for p in sorted(path.iterdir())
-                 if p.is_file() and not p.is_symlink()}
+        if any(p.is_symlink() or not p.is_file() for p in path.iterdir()):
+            raise ValueError("Trusted local source must contain direct regular files only.")
+        files = {p.name: digest(p) for p in sorted(path.iterdir())}
         return str(path.resolve()), {"local_sha256": files}, {"local_files_only": True}
     if not allow_remote or not isinstance(revision, str) or not re.fullmatch(r"[a-f0-9]{40}", revision):
         raise ValueError("Remote sources require explicit permission and a pinned 40-hex revision.")
@@ -71,10 +71,10 @@ def train_encoder(project_root, encoder, source, output_dir, *, revision=None, a
             raise ValueError("Confirm authorization for the verified official data before training.")
         from .fetch import fetch_dataset
         fetch_dataset(project_root, offline=True)
-    frames = {name: load_split(project_root, name) for name in PRIMARY_SPLITS}
-    training_examples(zip(frames["train"]["labels"], frames["train"]["text"]))
-    split_info = {name: {"sha256": digest(project_root / "data/rnn_agr_simple" / SPLITS[name]),
-                         "count": len(frame)} for name, frame in frames.items()}
+    records, split_info = {}, {}
+    for split in ("train", "validation"):
+        records[split], split_info[split] = read_partition(project_root, split, data_scope == "fixture")
+    training_examples(records["train"])
 
     # Model initialization and batch order are seeded before loading weights.
     set_seed(seed)
@@ -96,8 +96,11 @@ def train_encoder(project_root, encoder, source, output_dir, *, revision=None, a
         return tokenizer(examples["text"], truncation=True, max_length=max_length,
                          return_token_type_ids=False)
 
-    datasets = {name: Dataset.from_pandas(frame, preserve_index=False).map(encode, batched=True)
-                for name, frame in frames.items()}
+    def partition_dataset(rows):
+        labels, preambles = zip(*rows)
+        return Dataset.from_dict({"labels": list(labels), "text": list(preambles)}).map(encode, batched=True)
+
+    datasets = {name: partition_dataset(rows) for name, rows in records.items()}
     collator = DataCollatorWithPadding(tokenizer=tokenizer)
     root = Path(output_dir)
     root.mkdir(parents=True, exist_ok=False)
@@ -113,10 +116,12 @@ def train_encoder(project_root, encoder, source, output_dir, *, revision=None, a
                       data_collator=collator, compute_metrics=accuracy_metrics)
     trainer.train()
     # Test is scored only after training; no test-driven tuning.
+    records["test"], split_info["test"] = read_partition(project_root, "test", data_scope == "fixture")
+    datasets["test"] = partition_dataset(records["test"])
     metrics = {}
     for split in ("validation", "test"):
         result = trainer.predict(datasets[split], metric_key_prefix=split)
-        metrics[split] = {"count": len(frames[split]),
+        metrics[split] = {"count": len(records[split]),
                           "accuracy": float(accuracy_metrics((result.predictions, result.label_ids))["accuracy"])}
     trainer.model.save_pretrained(root, safe_serialization=True)
     tokenizer.save_pretrained(root)

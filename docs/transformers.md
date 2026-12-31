@@ -21,8 +21,9 @@ weight shapes are errors. Remote access is off by default and requires
 `--allow-remote-model --revision <immutable-40-hex-commit>`.
 Do not use these options without permission for the chosen model and data.
 
-The fixture flag never establishes that input examples are an official
-benchmark. For real approved source data, explicitly use
+The fixture flag is only for deliberately fictional input, bounded to 256 rows
+and 256 KiB per partition; it never establishes official benchmark identity.
+Do not point the default fixture command at the tracked historical data. For real approved source data, explicitly use
 `--data-scope official-splits --confirm-authorized-data` after establishing
 rights and verifying the pinned upstream archive locally. The training path
 checks the existing archive offline and verifies its extracted file tree.

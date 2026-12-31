@@ -27,7 +27,7 @@ def local_encoder(path, encoder):
     path.mkdir()
     if encoder == "roberta":
         backend = ByteLevelBPETokenizer()
-        backend.train_from_iterator(["the dog", "the dogs", "validation dogs", "test dog"],
+        backend.train_from_iterator(["a dog", "some cats", "birds swim", "a dolphin"],
                                     vocab_size=280, min_frequency=1,
                                     special_tokens=["<s>", "<pad>", "</s>", "<unk>", "<mask>"])
         backend.save_model(str(path))
@@ -35,7 +35,7 @@ def local_encoder(path, encoder):
                                          merges_file=str(path / "merges.txt"), model_max_length=8)
     else:
         (path / "vocab.txt").write_text(
-            "[PAD]\n[UNK]\n[CLS]\n[SEP]\n[MASK]\nthe\ndog\ndogs\nvalidation\ntest\n")
+            "[PAD]\n[UNK]\n[CLS]\n[SEP]\n[MASK]\nthe\ndog\ndogs\nbirds\nswim\n")
         tokenizer = BertTokenizerFast(vocab_file=str(path / "vocab.txt"), model_max_length=8)
     vocab_size = len(tokenizer)
     config, model_cls = {

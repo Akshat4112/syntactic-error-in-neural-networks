@@ -87,3 +87,12 @@ def test_cpu_cli_profile_and_seed_repeat(fixture_splits, capsys):
         predictions.append(restored.predict_proba(["the dog", "two cats"]))
     assert runs[0] != runs[1]
     np.testing.assert_allclose(predictions[0], predictions[1], atol=1e-6)
+
+
+def test_fixture_scope_blocks_large_real_like_partitions(fixture_splits):
+    from syntaxbench.experiment_data import read_partition
+
+    raw = fixture_splits / "data/rnn_agr_simple/numpred.train"
+    raw.write_text("VBZ\tthe dog\n" * 257)
+    with pytest.raises(ValueError, match="Fixture partition"):
+        read_partition(fixture_splits, "train", fixture_scope=True)

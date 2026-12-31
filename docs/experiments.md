@@ -8,7 +8,8 @@ is inferred from fixture tests.
 
 ## CPU fixture execution
 
-Create an isolated workspace with three tiny synthetic split files (names
+Create an isolated workspace with three tiny synthetic split files (bounded
+to 256 rows and 256 KiB per partition; names
 matched to the original protocol, not the original data):
 
 ```sh

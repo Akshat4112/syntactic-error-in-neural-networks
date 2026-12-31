@@ -89,3 +89,5 @@ For an encoder, the operator must separately obtain and authorize a locally avai
 For an authorized official comparison, prefer complete tracked run roots with validation-selected best pointer and matching train/validation receipts for RNN, LSTM and BERT. The fixture tests exercise the tracked adapter against actual tiny models and verify it rejects fixture scope as official. The full official dataset or external pretrained weights were not run.
 
 Run `pytest -v tests/test_cross_family.py` for actual repeated local fixture training, exact source hash, save/reload, best/last, test-after-selection and corruption/missing authorization checks. Tracked inference checkpoint formats do not support optimizer/RNG resume.
+
+The official held-out primary split is consumed through a single-use byte-hashed stream and bounded prediction batches, checked against verified archival bytes after validation selection. The fixture and validation paths also score in bounded batches. This avoids all-test materialization and all-record LSTM padding; it does not alter scientific denominators or constitute full official training evidence.

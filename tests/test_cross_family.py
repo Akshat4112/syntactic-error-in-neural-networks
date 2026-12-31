@@ -60,7 +60,7 @@ def test_tracked_actual_family_seed_selection_and_restore(local_splits, kind, mo
     else:
         pytest.importorskip("torch")
         pytest.importorskip("transformers")
-        from test_transformer_runtime import local_encoder
+        from tests.test_transformer_runtime import local_encoder
         source = root / "tiny-source"
         local_encoder(source, kind)
         identity = source_tree_sha256(source, confirm_authorized_model=True, fixture=True)
@@ -131,7 +131,7 @@ def test_tracked_actual_family_seed_selection_and_restore(local_splits, kind, mo
 def test_failed_encoder_receipt_and_official_gate(local_splits):
     pytest.importorskip("torch")
     pytest.importorskip("transformers")
-    from test_transformer_runtime import local_encoder
+    from tests.test_transformer_runtime import local_encoder
 
     source = local_splits / "tiny"
     local_encoder(source, "bert")

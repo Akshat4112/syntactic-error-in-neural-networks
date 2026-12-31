@@ -44,6 +44,16 @@ def main(argv=None, project_root=None):
     bench.add_argument("--output", type=Path, required=True)
     bench.add_argument("--seed", type=int, default=7)
 
+    research = subparsers.add_parser("research-fixture", help="Render verified fictional research receipts")
+    research.add_argument("--benchmark", type=Path, required=True)
+    research.add_argument("--human", type=Path)
+    research.add_argument("--learning", type=Path)
+    research.add_argument("--output", type=Path, required=True)
+
+    perturb = subparsers.add_parser("perturbation-fixture", help="Evaluate controlled original template pairs")
+    perturb.add_argument("--output", type=Path, required=True)
+    perturb.add_argument("--seed", type=int, default=7)
+
     human = subparsers.add_parser("human-fixture", help="Run bounded fictional human–model analysis")
     human.add_argument("--output", type=Path, required=True)
     human.add_argument("--seed", type=int, default=7)
@@ -117,6 +127,21 @@ def main(argv=None, project_root=None):
             spec = ModelSpec("logistic", args.seed, Predictor(model, "logistic-fixture"),
                              {"training_scope": "fictional-fixture"})
             print(run_fixture_comparison(args.project_root, [spec], args.output))
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+
+    elif args.command == "research-fixture":
+        from .research_report import build_research_fixture
+        try:
+            print(build_research_fixture(args.benchmark, args.output, human_root=args.human,
+                                         learning_root=args.learning))
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+
+    elif args.command == "perturbation-fixture":
+        from .perturbations import write_perturbation_fixture
+        try:
+            print(write_perturbation_fixture(args.output, seed=args.seed))
         except (OSError, ValueError) as exc:
             parser.error(str(exc))
 

@@ -56,11 +56,10 @@ python code/main.py preprocess
 
 # Train models
 python code/main.py train --model lstm --epochs 10
-python code/main.py train --model bert --epochs 10
+python code/main.py train --model bert --source /path/to/authorized-local-checkpoint --epochs 10
 
-# Evaluate trained models against human behavior data
-python code/main.py evaluate --model lstm
-python code/main.py evaluate --model bert
+# Human behavioral evaluation requires unresolved study authorization (see dataset cards).
+# Do not run that legacy evaluator until rights and intended use are cleared.
 ```
 
 Run `python code/main.py --help` for full options.
@@ -99,7 +98,7 @@ The challenge increases with **agreement attractors** — nouns of the opposite 
 
 **LSTM:** Word2Vec embeddings (250d) → LSTM (128 hidden) → Dense layers with dropout → softmax classification. Trained with RMSprop and categorical cross-entropy.
 
-**BERT:** Fine-tunes `bert-base-cased` for sequence classification using the HuggingFace Trainer API.
+**Transformer encoders:** BERT, DistilBERT and RoBERTa use explicit local or immutable-revision checkpoints and a common classification protocol. See [training, verified artifacts and GPT-2 preference](docs/transformers.md).
 
 ### Evaluation
 

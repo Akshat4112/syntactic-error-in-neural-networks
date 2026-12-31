@@ -20,8 +20,18 @@ def main(argv=None, project_root=None):
     prep.add_argument("--sha256", help="Trusted archive SHA-256 for explicit download")
 
     train = subparsers.add_parser("train", help="Train a model")
-    train.add_argument("--model", choices=["lstm", "bert"], required=True, help="Model to train")
+    train.add_argument("--model", choices=["lstm", "bert", "distilbert", "roberta"], required=True, help="Model to train")
     train.add_argument("--epochs", type=int, default=10, help="Number of training epochs (default: 10)")
+
+    train.add_argument("--source", help="Trusted local encoder checkpoint or explicitly permitted remote model")
+    train.add_argument("--revision", help="Immutable remote model commit (40 hex characters)")
+    train.add_argument("--allow-remote-model", action="store_true")
+    train.add_argument("--batch-size", type=int, default=8)
+    train.add_argument("--max-length", type=int, default=128)
+    train.add_argument("--seed", type=int, default=7)
+    train.add_argument("--data-scope", choices=["fixture", "official-splits"], default="fixture")
+    train.add_argument("--confirm-authorized-data", action="store_true")
+    train.add_argument("--device", choices=["cpu", "auto"], default="cpu")
 
     evl = subparsers.add_parser("evaluate", help="Evaluate a trained model against human data")
     evl.add_argument("--model", choices=["lstm", "rnn", "bert"], required=True, help="Model to evaluate")
@@ -50,13 +60,25 @@ def main(argv=None, project_root=None):
         data_obj.preprocess_data()
 
     elif args.command == "train":
-        from .train import training_model
-        train_obj = training_model(project_root=args.project_root)
-        train_obj.prepare_training()
         if args.model == "lstm":
+            from .train import training_model
+            train_obj = training_model(project_root=args.project_root)
+            train_obj.prepare_training()
             train_obj.train_lstm(num_epochs=args.epochs)
-        elif args.model == "bert":
-            train_obj.train_bert_hugging_face(num_epochs=args.epochs)
+        else:
+            if not args.source:
+                parser.error("--source is required for encoder training")
+            from .transformer import train_encoder
+            try:
+                output = args.project_root / "models" / f"training_model_{args.model}_full_data"
+                print(train_encoder(args.project_root, args.model, args.source, output,
+                                    revision=args.revision, allow_remote=args.allow_remote_model,
+                                    epochs=args.epochs, batch_size=args.batch_size,
+                                    max_length=args.max_length, seed=args.seed, device=args.device,
+                                    data_scope=args.data_scope,
+                                    confirm_authorized_data=args.confirm_authorized_data))
+            except (OSError, ValueError) as exc:
+                parser.error(str(exc))
 
     elif args.command == "evaluate":
         from .evaluation import evaluation

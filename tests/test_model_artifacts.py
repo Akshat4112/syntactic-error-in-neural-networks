@@ -37,6 +37,8 @@ def test_recurrent_bundle_roundtrip(tmp_path, kind, cls):
     assert manifest["config"]["parameter_count"] == expected
     restored = load_classifier_bundle(root, kind)
     np.testing.assert_allclose(restored.predict_proba(EVAL), before, atol=1e-6)
+    from syntaxbench.prediction import Predictor
+    assert [row.label for row in Predictor(restored, kind).predict(EVAL)] == restored.predict(EVAL)
     assert restored.predict([]) == []
     with pytest.raises(ValueError, match="kind"):
         load_classifier_bundle(root, "logistic")
